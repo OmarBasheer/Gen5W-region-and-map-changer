@@ -32,6 +32,10 @@ Needs Python 3; the launcher offers to install it.
   drive and plug it in. It puts NEMESIS into safe mode (stock properties). It does not restore maps.
 
 ## Not confirmed
+- Any car except CN7N. Region change is the only thing run on a real unit; map install on none.
+- That `ro.mobis.targetdir` names the car, and that map sets match by the car codes in the firmware list.
+  Map sets built by hand carry no car codes (pass `--cars`), and the wizard then asks you to type INSTALL.
+- Europe, Russia and Turkey downloads: nudl did not list them.
 - Region codes other than ME and KR.
 - Europe and Australia are not offered: their units appear to run Linux (S5W_L), which NEMESIS does not support.
 - Whether your firmware has translations for an added language.

@@ -39,4 +39,10 @@
     <string name="working">جارٍ العمل. لا تطفئ السيارة.</string>
     <string name="done">انتهت العملية. أعد التشغيل للتطبيق.</string>
     <string name="failed">توقفت العملية. راجع السجل أدناه وفي مجلد gen5w-logs على الفلاشة.</string>
+    <string name="level_verified">السيارة %s: تم اختبار تغيير المنطقة على هذه السيارة. تثبيت الخرائط لم يُختبر على أي سيارة بعد.</string>
+    <string name="level_untested">السيارة %s: لم تُختبر على هذه السيارة. المتابعة على مسؤوليتك. تُحفظ نسخة من الخرائط دائماً أولاً.</string>
+    <string name="level_blocked">السيارة %s: تخطيط الخرائط أو تطبيق الملاحة غير معروف، لذلك تثبيت الخرائط معطّل.</string>
+    <string name="wrong_car">هذه الخرائط للسيارة %1$s وليست لهذه السيارة (%2$s).</string>
+    <string name="unknown_car">لا يمكن التحقق من أن هذه الخرائط تناسب هذه السيارة. للمتابعة اكتب INSTALL أدناه.</string>
+    <string name="type_install">اكتب INSTALL للمتابعة.</string>
 </resources>

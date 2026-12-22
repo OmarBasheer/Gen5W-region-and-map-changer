@@ -11,16 +11,19 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.gen5w.regionkit.core.Car;
 import com.gen5w.regionkit.core.Env;
 import com.gen5w.regionkit.core.LocalePackage;
 import com.gen5w.regionkit.core.Log;
 import com.gen5w.regionkit.core.MapInstaller;
+import com.gen5w.regionkit.core.Manifest;
 import com.gen5w.regionkit.core.Regions;
 
 import java.io.File;
@@ -54,6 +57,9 @@ public class MainActivity extends Activity {
     private boolean doLang, doMaps, backup = true;
     private String newRegion = "", currentLang = "", mapCode = "";
     private final Set<String> langs = new LinkedHashSet<String>();
+    private Car.Support support = Car.Support.BLOCKED;
+    private List<String> carCodes = new ArrayList<String>();
+    private Car.Match carMatch = Car.Match.UNKNOWN;
 
     private LinearLayout page, buttons;
     private Runnable back;
@@ -163,6 +169,12 @@ public class MainActivity extends Activity {
                 nations == null ? none : Arrays.toString(nations),
                 usb == null ? none : usb.getPath(),
                 usb == null ? none : String.valueOf(MapInstaller.packs(usb))));
+        carCodes = Car.codes(env);
+        support = Car.support(env, naviInstalled());
+        String car = carCodes.isEmpty() ? none : carCodes.get(0);
+        text(getString(support == Car.Support.VERIFIED ? R.string.level_verified
+                : support == Car.Support.UNTESTED ? R.string.level_untested : R.string.level_blocked, car));
+        log.info("car", "codes=" + carCodes + " support=" + support);
         text(getString(R.string.engine));
         button(R.string.next, new Runnable() {
             public void run() { stepTask(); }
@@ -175,7 +187,11 @@ public class MainActivity extends Activity {
         });
         final CheckBox l = check(getString(R.string.task_lang), doLang);
         final CheckBox m = check(getString(R.string.task_maps), doMaps);
-        m.setEnabled(usb != null);
+        // An interrupted install must stay retryable even though the maps now look unknown.
+        final boolean mapsAllowed = usb != null && (support != Car.Support.BLOCKED
+                || new MapInstaller(env, log).interrupted());
+        m.setEnabled(mapsAllowed);
+        if (!mapsAllowed) m.setChecked(false);
         link(R.string.undo_lang, new Runnable() {
             public void run() { confirmUndo(false); }
         });
@@ -185,7 +201,7 @@ public class MainActivity extends Activity {
         button(R.string.next, new Runnable() {
             public void run() {
                 doLang = l.isChecked();
-                doMaps = m.isChecked() && usb != null;
+                doMaps = m.isChecked() && mapsAllowed;
                 if (doLang) stepRegion();
                 else if (doMaps) stepMaps();
                 else alert(getString(R.string.pick_task));
@@ -267,7 +283,9 @@ public class MainActivity extends Activity {
         final RadioGroup g = group();
         String wanted = Regions.mapCode(doLang ? newRegion : region);
         for (String p : packs) radio(g, p, p, p.equals(mapCode.length() > 0 ? mapCode : wanted));
-        final CheckBox b = check(getString(R.string.backup), backup);
+        final boolean mustBackUp = support != Car.Support.VERIFIED;
+        final CheckBox b = check(getString(R.string.backup), backup || mustBackUp);
+        b.setEnabled(!mustBackUp);
         button(R.string.next, new Runnable() {
             public void run() {
                 mapCode = picked(g);
@@ -275,6 +293,17 @@ public class MainActivity extends Activity {
                 if (mapCode.length() == 0) return;
                 if (!mapCode.equals(Regions.mapCode(doLang ? newRegion : region))) {
                     alert(getString(R.string.mismatch, mapCode));
+                    return;
+                }
+                try {
+                    List<String> cars = Manifest.read(new File(usb, "maps/" + mapCode + "/" + Manifest.NAME)).cars;
+                    carMatch = Car.match(carCodes, cars);
+                    if (carMatch == Car.Match.NO) {
+                        alert(getString(R.string.wrong_car, String.valueOf(cars), String.valueOf(carCodes)));
+                        return;
+                    }
+                } catch (IOException e) {
+                    alert(e.getMessage());
                     return;
                 }
                 stepReview();
@@ -299,13 +328,27 @@ public class MainActivity extends Activity {
             text(getString(R.string.rv_maps, mapCode));
             text(getString(backup ? R.string.rv_backup : R.string.rv_nobackup));
         }
+        final EditText typed;
+        if (doMaps && carMatch == Car.Match.UNKNOWN) {
+            text(getString(R.string.unknown_car));
+            typed = new EditText(this);
+            typed.setSingleLine(true);
+            page.addView(typed);
+        } else {
+            typed = null;
+        }
         text(getString(R.string.engine));
         button(R.string.start, new Runnable() {
             public void run() {
+                if (typed != null && !String.valueOf(typed.getText()).trim().equalsIgnoreCase("INSTALL")) {
+                    alert(getString(R.string.type_install));
+                    return;
+                }
+                final String accept = typed != null ? " unknown-ok" : "";
                 runJob(new Job() {
                     public boolean run() {
                         if (doLang && !applyLocale()) return false;
-                        return !doMaps || root("maps-install " + mapCode + (backup ? " backup" : " no-backup"));
+                        return !doMaps || root("maps-install " + mapCode + (backup ? " backup" : " no-backup") + accept);
                     }
                 });
             }
@@ -460,6 +503,15 @@ public class MainActivity extends Activity {
         // The app may not be allowed to write the stick; root can.
         env.run(NEMESIS, "root", "-c", "cat " + new File(getFilesDir(), session + "-app.log").getAbsolutePath()
                 + " > " + usb.getPath() + "/gen5w-logs/" + session + "-app.log");
+    }
+
+    private boolean naviInstalled() {
+        try {
+            getPackageManager().getPackageInfo(Car.NAVI_APP, 0);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     private static File findUsb() {

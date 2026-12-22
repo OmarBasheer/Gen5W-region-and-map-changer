@@ -14,6 +14,8 @@ public class CoreTest {
     static class Unit extends Env {
         String region = "ME";
         long free = 1L << 40;
+        String targetDir = "", product = "CN7N.USA.0000.V015";
+        boolean naviApp = true;
         final List<String> commands = new ArrayList<String>();
         final File root;
 
@@ -31,9 +33,14 @@ public class CoreTest {
         @Override public Result run(String... c) {
             String line = String.join(" ", c);
             commands.add(line);
+            if (line.startsWith("pm path ")) return new Result(0, naviApp ? "package:/system/app/n.apk\n" : "");
             return new Result(0, "");
         }
-        @Override public String prop(String k) { return k.equals("ro.product.locale.region") ? region : ""; }
+        @Override public String prop(String k) {
+            if (k.equals("ro.product.locale.region")) return region;
+            if (k.equals("ro.mobis.targetdir")) return targetDir;
+            return k.equals("ro.build.product") ? product : "";
+        }
         @Override public long usableSpace(File f) { return f.equals(navi) ? free : 1L << 40; }
     }
 
@@ -129,6 +136,41 @@ public class CoreTest {
         check(new File(s, "gen5w-backup").list().length == backups, "no new backup on retry");
         check(cli(p, s, "maps-restore") == 0, "restore after retry");
         check(read(new File(p.navi, "DATA/NATION/KOR/old.db")).equals("korea maps"), "original maps back");
+
+        // Which car this is.
+        Unit k = new Unit(temp());
+        check(Car.codes(k).toString().equals("[CN7N]"), "car from firmware when targetdir absent");
+        k.targetDir = "/system/onebin/lx2pe_us";
+        k.product = "LX2_PE.USA.S5W_M.V001";
+        check(Car.codes(k).toString().equals("[LX2PE]"), "LX2_PE and lx2pe are one car");
+        k.targetDir = "/system/onebin/cn7n23_us";
+        k.product = "CN7N.USA";
+        check(Car.codes(k).toString().equals("[CN7N23, CN7N]"), "car folder and firmware codes");
+        check(Car.support(k, true) == Car.Support.VERIFIED, "verified");
+        k.targetDir = "";
+        k.product = "NEEV.USA";
+        check(Car.support(k, true) == Car.Support.UNTESTED, "untested");
+        check(Car.support(k, false) == Car.Support.BLOCKED, "blocked without navigation app");
+
+        // Wrong-car and unknown-layout guards, all before anything changes.
+        File cars = temp();
+        copyTree(template, cars);
+        File manifest = new File(cars, "maps/MES/manifest.tsv");
+        String original = read(manifest).replace("# cars=CN7N\n", "");
+        Files2.writeText(manifest, original.replace("# region=MES", "# region=MES\n# cars=NEEV,NEEV23") + "\n");
+        Unit w = new Unit(temp());
+        check(cli(w, cars, "maps-install", "MES", "backup", "unknown-ok") == 3, "wrong car refused");
+        Files2.writeText(manifest, original + "\n");
+        check(cli(w, cars, "maps-install", "MES", "backup") == 3, "unknown car needs confirmation");
+        w.naviApp = false;
+        check(cli(w, cars, "maps-install", "MES", "backup", "unknown-ok") == 3, "missing navigation app refused");
+        w.naviApp = true;
+        check(new File(w.navi, "DATA/NATION/KOR").renameTo(new File(w.navi, "DATA/elsewhere")), "setup");
+        check(cli(w, cars, "maps-install", "MES", "backup", "unknown-ok") == 3, "missing NATION refused");
+        check(!w.commands.toString().contains("remount"), "guards never remount");
+        check(new File(w.navi, "BIN/old.bin").isFile(), "guards leave maps alone");
+        Files2.writeText(new File(w.stateDir, "maps.properties"), "status=installing\n");
+        check(cli(w, cars, "maps-install", "MES", "backup", "unknown-ok") == 0, "interrupted install resumes");
 
         // Locale package.
         String d = LocalePackage.descriptor("ME", Arrays.asList("ko_KR", "ar_EG", "ko_KR"), new Date(0));

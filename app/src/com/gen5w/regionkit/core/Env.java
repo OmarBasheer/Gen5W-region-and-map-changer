@@ -9,6 +9,8 @@ import java.io.InputStreamReader;
 /** Everything that touches the head unit. Tests override the paths and commands. */
 public class Env {
     public File navi = new File("/storage/navi");
+    public File navi2 = new File("/storage/navi2");
+    public File onebin = new File("/system/onebin");
     public File slotFile = new File("/oem_data/map_index.cfg");
     public File stateDir = new File("/data/nemesis/gen5w.regionkit");
     public File logDir = new File("/data/nemesis/logs/gen5w.regionkit");

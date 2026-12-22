@@ -48,9 +48,22 @@ public final class MapInstaller {
 
     private void saveState(String status, String backup, String slot) throws IOException {
         Files2.writeText(stateFile(), "status=" + status + "\nbackup=" + backup + "\nslot=" + slot + "\n");
+        // The wizard runs as an app and needs to see that an install was interrupted.
+        env.stateDir.setReadable(true, false);
+        env.stateDir.setExecutable(true, false);
+        stateFile().setReadable(true, false);
     }
 
-    public void install(File usb, String code, boolean backup) throws IOException {
+    public boolean interrupted() {
+        try {
+            return "installing".equals(state().getProperty("status"));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    public void install(File usb, String code, boolean backup, boolean unknownCarAccepted)
+            throws IOException {
         if (!code.matches("[A-Z]{3}")) throw new Refused("bad map code " + code);
         File pack = new File(usb, "maps/" + code);
         File src = new File(pack, "navi");
@@ -69,6 +82,7 @@ public final class MapInstaller {
                     + " maps. Change the region first and restart.");
         }
         if (!env.navi.isDirectory()) throw new Refused(env.navi + " not found");
+        checkCar(m, unknownCarAccepted);
         log.info("maps.check", "verifying " + m.files.size() + " files, " + mb(m.bytes()) + " MB on the USB drive");
         int bad = m.verify(src, log, "maps.check");
         if (bad > 0) throw new Refused(bad + " files on the USB drive are bad; rebuild the stick");
@@ -118,6 +132,25 @@ public final class MapInstaller {
         saveState("installed", backupPath, slot);
         clearNaviData();
         log.info("maps.done", code + " maps installed; restart the unit");
+    }
+
+    private void checkCar(Manifest m, boolean unknownCarAccepted) throws Refused {
+        // A half-finished install has no NATION folder left to recognise.
+        if (!interrupted() && !Car.knownMapLayout(env)) {
+            throw new Refused("unknown map layout: " + env.navi + "/DATA/NATION is missing or empty");
+        }
+        if (!env.run("pm", "path", Car.NAVI_APP).out.startsWith("package:")) {
+            throw new Refused("navigation app " + Car.NAVI_APP + " is not installed");
+        }
+        List<String> unit = Car.codes(env);
+        Car.Match match = Car.match(unit, m.cars);
+        log.info("maps.check", "unit car " + unit + ", map set cars " + m.cars + ": " + match);
+        if (match == Car.Match.NO) {
+            throw new Refused("these maps are for " + m.cars + ", not for this car " + unit);
+        }
+        if (match == Car.Match.UNKNOWN && !unknownCarAccepted) {
+            throw new Refused("cannot tell whether these maps fit this car; confirm in the wizard");
+        }
     }
 
     public void restore(File usb) throws IOException {

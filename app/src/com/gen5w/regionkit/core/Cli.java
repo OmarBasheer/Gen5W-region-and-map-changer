@@ -5,7 +5,7 @@ import java.io.IOException;
 
 /**
  * Root side of the wizard, started with app_process through "nemesis root".
- * Usage: Cli SESSION USB|- probe | maps-install CODE backup|no-backup | maps-restore
+ * Usage: Cli SESSION USB|- probe | maps-install CODE backup|no-backup [unknown-ok] | maps-restore
  *        | lang-set LOCALE | lang-undo
  */
 public final class Cli {
@@ -28,8 +28,9 @@ public final class Cli {
         try {
             if (cmd.equals("probe")) {
                 Probe.run(env, log, usb);
-            } else if (cmd.equals("maps-install") && args.length == 5 && usb != null) {
-                new MapInstaller(env, log).install(usb, args[3], !args[4].equals("no-backup"));
+            } else if (cmd.equals("maps-install") && (args.length == 5 || args.length == 6) && usb != null) {
+                new MapInstaller(env, log).install(usb, args[3], !args[4].equals("no-backup"),
+                        args.length == 6 && args[5].equals("unknown-ok"));
             } else if (cmd.equals("maps-restore") && usb != null) {
                 new MapInstaller(env, log).restore(usb);
             } else if (cmd.equals("lang-set") && args.length == 4) {

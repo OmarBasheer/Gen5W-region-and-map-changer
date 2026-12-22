@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                         "navi_backup/DATA/COMMON/c.db": "common"})
     package = tmp / "p.zip"
     package.write_bytes(b"zip")
-    prepare_usb.build(stick, package, src)
+    prepare_usb.build(stick, package, src, cars=["CN7N"])
     assert (stick / "maps/MES/navi/DATA/NATION/MES/new.db").is_file()
     assert "# region=MES" in (stick / "maps/MES/manifest.tsv").read_text()
     assert "type=install" in (stick / "NEMESIS.data").read_text()
@@ -58,7 +58,10 @@ with tempfile.TemporaryDirectory() as tmp:
 import shutil, sys
 a = sys.argv[1:]
 if a == ["--help"]: print("Commands: list download")
-elif a[0] == "list": print("CN7N 1.0")
+elif a[0] == "list":
+    print('2024_Elantra_USA "Elantra" CN7N.USA.S5W_M.V016.001.250101')
+    print('2024_Other_USA "Other" CN7N23.USA.S5W_M.V001.001.250101')
+    print('2024_Cc_USA "ccNC car" CN7N.USA.ccNC.V001.001.250101')
 elif a[0] == "verify": sys.exit(0)
 elif a[0] == "download":
     out = a[a.index("-o") + 1]
@@ -83,7 +86,7 @@ elif a[0] == "download":
     # Download only, with no drive plugged in: nothing but the PC is written.
     plugged, drives_now = drives, []
     drives = lambda: drives_now
-    one_step(["", "", "2", "CN7N"])  # default mode (later), brand, region ME, model
+    one_step(["", "", "2", "2024_Elantra_USA"])  # default mode (later), brand, region ME, model
     assert len(make_map_usb.saved_downloads(tmp / "work")) == 1
     assert not (stick2 / "NEMESIS.data").exists()
     # Later: write the drive from the saved copy, declining once.
@@ -94,6 +97,9 @@ elif a[0] == "download":
     except prepare_usb.Stop:
         assert not (stick2 / "NEMESIS.data").exists()
     one_step(["3", "1", "1", "y"])
+    assert "# cars=CN7N\n" in (stick2 / "maps/MES/manifest.tsv").read_text()
+    rows = make_map_usb.gen5w_models('a "A" LX2_PE.USA.S5W_M.V1\nb "B" LX2.USA.ccNC.V1\n')
+    assert [(r["model"], r["car"]) for r in rows] == [("a", "LX2PE")]
     assert (stick2 / "maps/MES/manifest.tsv").is_file()
     one_step(["1", "1", "", "", "y"])  # one-shot path: mode, drive, brand, model
 

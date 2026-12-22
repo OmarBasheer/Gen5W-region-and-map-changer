@@ -2,6 +2,7 @@ package com.gen5w.regionkit.core;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,8 @@ public final class Manifest {
 
     public final String region;
     public final Map<String, Entry> files;
+    /** Car codes the map set was made for; empty when the PC tool could not know. */
+    public final List<String> cars = new ArrayList<String>();
 
     Manifest(String region, Map<String, Entry> files) {
         this.region = region;
@@ -35,9 +38,13 @@ public final class Manifest {
 
     public static Manifest read(File f) throws IOException {
         String region = "";
+        List<String> cars = new ArrayList<String>();
         Map<String, Entry> files = new LinkedHashMap<String, Entry>();
         for (String line : Files2.lines(f)) {
             if (line.startsWith("# region=")) region = line.substring(9).trim();
+            if (line.startsWith("# cars=")) {
+                for (String c : line.substring(7).split(",")) if (c.trim().length() > 0) cars.add(c.trim());
+            }
             if (line.startsWith("#") || line.length() == 0) continue;
             String[] p = line.split("\t", 3);
             if (p.length != 3 || !safe(p[2])) throw new IOException("bad manifest line: " + line);
@@ -48,7 +55,9 @@ public final class Manifest {
             }
         }
         if (files.isEmpty()) throw new IOException("manifest lists no files: " + f);
-        return new Manifest(region, files);
+        Manifest m = new Manifest(region, files);
+        m.cars.addAll(cars);
+        return m;
     }
 
     static boolean safe(String rel) {

@@ -1,0 +1,61 @@
+package com.gen5w.regionkit.core;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Which car this unit is, and how much of the kit has been proven on it. Detected, never looked up. */
+public final class Car {
+    private Car() {}
+
+    public static final String NAVI_APP = "com.mnsoft.navi";
+
+    public enum Support { VERIFIED, UNTESTED, BLOCKED }
+
+    /** Upper case without "_", so the unit's "lx2pe" equals the firmware list's "LX2_PE". */
+    public static String normalise(String code) {
+        return code.toUpperCase(Locale.US).replace("_", "").trim();
+    }
+
+    /**
+     * The unit's codes, the car folder first, then the firmware's. One firmware can serve several
+     * cars, so a map set counts as right when it lists either of them.
+     */
+    public static List<String> codes(Env env) {
+        List<String> out = new ArrayList<String>();
+        String dir = env.prop("ro.mobis.targetdir");
+        if (dir.length() > 0) {
+            String name = new File(dir).getName()
+                    .replaceFirst("(?i)_(us|ca|kr|me|eu|au|ru|in|id|jp|br|sg|tr|nz|cn)$", "");
+            add(out, name);
+        }
+        add(out, env.prop("ro.build.product").split("\\.", 2)[0]);
+        return out;
+    }
+
+    private static void add(List<String> out, String code) {
+        String c = normalise(code);
+        if (c.length() > 0 && !out.contains(c)) out.add(c);
+    }
+
+    /** True if /storage/navi has the folder layout the map installer knows. */
+    public static boolean knownMapLayout(Env env) {
+        String[] nations = new File(env.navi, "DATA/NATION").list();
+        return nations != null && nations.length > 0;
+    }
+
+    public static Support support(Env env, boolean naviInstalled) {
+        if (!knownMapLayout(env) || !naviInstalled) return Support.BLOCKED;
+        return codes(env).contains("CN7N") ? Support.VERIFIED : Support.UNTESTED;
+    }
+
+    /** Whether the map set was made for this car. UNKNOWN when either side cannot say. */
+    public enum Match { YES, NO, UNKNOWN }
+
+    public static Match match(List<String> unit, List<String> mapSet) {
+        if (unit.isEmpty() || mapSet.isEmpty()) return Match.UNKNOWN;
+        for (String c : mapSet) if (unit.contains(normalise(c))) return Match.YES;
+        return Match.NO;
+    }
+}

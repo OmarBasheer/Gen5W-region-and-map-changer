@@ -84,11 +84,31 @@ def from_car_logs(stick):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for key, pattern in (("region", r"ro\.product\.locale\.region=([A-Z]{2})\b"),
-                             ("car", r"ro\.build\.product=([A-Z0-9]+)\.")):
+                             ("product", r"ro\.build\.product=([A-Z0-9_]+)\."),
+                             ("car", r"car code=\[([A-Z0-9]+)")):
             values = re.findall(pattern, text)
             if values:
                 found[key] = values[-1]
+    # Logs from before 0.2.0 have no car code line; the firmware name carries the same code.
+    product = found.pop("product", None)
+    if product and "car" not in found:
+        found["car"] = normalise(product)
     return found
+
+
+def normalise(code):
+    return code.upper().replace("_", "")
+
+
+def gen5w_models(listing):
+    """The Android Gen5W rows of "nudl list": model ID first, version last, car code before its first dot."""
+    rows = []
+    for line in listing.splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and ".S5W_M." in fields[-1]:
+            rows.append({"model": fields[0], "version": fields[-1],
+                         "car": normalise(fields[-1].split(".")[0]), "line": line.strip()})
+    return rows
 
 
 def map_folder(root):
@@ -118,27 +138,44 @@ def download(nudl, brand, region, car, settings, work):
     if listing.returncode != 0:
         log.error("%s", listing.stderr.strip())
         raise Stop("nudl could not list models (check the internet connection)")
-    lines = [line for line in listing.stdout.splitlines() if line.strip()]
-    matches = [line for line in lines if car and car.lower() in line.lower()]
-    print(f"\nModels for {brand}, region {region}:\n")
-    print("\n".join(matches or lines))
-    suggestion = matches[0].split()[0] if len(matches) == 1 else settings.get("model")
+    rows = gen5w_models(listing.stdout)
+    if not rows:
+        raise Stop(f"no Android Gen5W (S5W_M) models listed for {brand} in region {region}")
+    mine = [row for row in rows if car and row["car"] == car]
+    print(f"\nModels for {brand}, region {region}" + (f" matching your car {car}" if mine else "") + ":\n")
+    print("\n".join(row["line"] for row in (mine or rows)))
+    if car and not mine:
+        log.warning("no model lists your car code %s; check carefully before choosing", car)
+    ids = sorted({row["model"] for row in mine})
+    # A remembered choice only counts for the same brand, region and car.
+    key = f"{brand}|{region}|{car or ''}"
+    suggestion = ids[0] if len(ids) == 1 else settings.get("models", {}).get(key)
     model = ask("Model ID (first column above)", suggestion)
-    if not model:
-        raise Stop("no model chosen")
-    settings["model"] = model
+    chosen = [row for row in rows if row["model"] == model]
+    if not chosen:
+        raise Stop(f"{model or 'nothing'} is not one of the model IDs listed")
+    settings.setdefault("models", {})[key] = model
+    cars = sorted({row["car"] for row in chosen})
+    if car and car not in cars:
+        log.warning("%s is for %s, not for your car %s; Region Kit will refuse these maps",
+                    model, ", ".join(cars), car)
     out = work / f"{brand}-{region}-{model}"
     out.mkdir(parents=True, exist_ok=True)
     (out / MARKER).unlink(missing_ok=True)
     command = [str(nudl), "download", "-b", brand, "-r", region, "-m", model, "-o", str(out)]
+    versions = sorted({row["version"] for row in chosen})
+    if len(versions) == 1:
+        command += ["-v", versions[0]]  # never a non-Gen5W firmware under the same model ID
     log.info("downloading to %s (several GB; run this again to resume if it stops)", out)
     if subprocess.run(command).returncode != 0:
-        version = ask("Download failed. If nudl listed several versions, type one (or Enter to stop)")
-        if not version or subprocess.run(command + ["-v", version]).returncode != 0:
+        version = None
+        if len(versions) > 1:
+            version = ask("Download failed. Type one of these versions, or Enter to stop: " + " ".join(versions))
+        if version not in versions or subprocess.run(command + ["-v", version]).returncode != 0:
             raise Stop("download did not finish")
     if not map_folder(out):
         raise Stop(f"the download has no sw_backup.tar + navi_backup.tar1; send the file list of {out}")
-    (out / MARKER).write_text(json.dumps({"brand": brand, "region": region, "model": model,
+    (out / MARKER).write_text(json.dumps({"brand": brand, "region": region, "model": model, "cars": cars,
                                           "date": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
     return out
 
@@ -201,6 +238,7 @@ def run(args, ui):
         labels = [f"{d['region']} {d['brand']} {d['model']}, downloaded {d['date']}" for d in saved]
         picked = saved[labels.index(choose("Saved download", labels, "1"))]
         out, region = picked["folder"], picked["region"]
+        cars = picked.get("cars", [])
         log.info("checking the saved files (no internet needed)")
         if subprocess.run([str(nudl), "verify", "-d", str(out)]).returncode != 0:
             raise Stop("the saved download is damaged; download it again")
@@ -218,6 +256,7 @@ def run(args, ui):
             log.warning("only %d GB free in %s; the download may not fit", free, args.work)
         out = download(nudl, brand, region, car.get("car"), settings, args.work)
         SETTINGS.write_text(json.dumps(settings), encoding="utf-8")
+        cars = json.loads((out / MARKER).read_text(encoding="utf-8"))["cars"]
 
     if mode == LATER:
         log.info("maps saved in %s", out)
@@ -228,9 +267,12 @@ def run(args, ui):
     if car.get("region") and car["region"] != region:
         text += (f"\n\nWarning: your head unit was set to {car['region']} but these maps are for {region}. "
                  "Change the region in Region Kit before installing them.")
+    if car.get("car") and cars and car["car"] not in cars:
+        text += (f"\n\nWarning: these maps are for {', '.join(cars)} but your car is {car['car']}. "
+                 "Region Kit will refuse to install them.")
     if not ui.confirm(text):
         raise Stop("cancelled; nothing was written to the drive")
-    prepare_usb.build(stick, package, map_folder(out))
+    prepare_usb.build(stick, package, map_folder(out), cars=cars)
 
 
 def main():

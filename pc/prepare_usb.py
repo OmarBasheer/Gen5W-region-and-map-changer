@@ -57,9 +57,11 @@ def md5(path):
     return digest.hexdigest()
 
 
-def write_manifest(navi, region, out):
+def write_manifest(navi, region, out, cars=()):
     files = sorted(p for p in navi.rglob("*") if p.is_file())
     lines = [f"# region={region}"]
+    if cars:
+        lines.append("# cars=" + ",".join(cars))
     for number, path in enumerate(files, 1):
         if number % max(1, len(files) // 10) == 0:
             log.info("checksums: %d of %d files", number, len(files))
@@ -71,7 +73,7 @@ def write_manifest(navi, region, out):
     log.info("manifest lists %d files", len(files))
 
 
-def add_maps(source, stick):
+def add_maps(source, stick, cars=()):
     tars = [source / "sw_backup.tar"] + sorted(
         p for p in source.glob("navi_backup.tar*") if p.suffix != ".md5")
     if not tars[0].is_file() or len(tars) < 2:
@@ -100,14 +102,14 @@ def add_maps(source, stick):
     if region not in CODES:
         log.warning("%s is not a map code this kit knows; the unit may refuse it", region)
 
-    write_manifest(navi, region, work / "manifest.tsv")
+    write_manifest(navi, region, work / "manifest.tsv", cars)
     final = stick / "maps" / region
     shutil.rmtree(final, ignore_errors=True)
     work.rename(final)
     log.info("map set %s is ready", region)
 
 
-def build(stick, package, maps=None, replace=False):
+def build(stick, package, maps=None, replace=False, cars=()):
     if not stick.is_dir():
         raise Stop(f"{stick} is not a folder")
     if not package.is_file():
@@ -123,7 +125,7 @@ def build(stick, package, maps=None, replace=False):
         encoding="utf-8", newline="\n")
     log.info("package copied")
     if maps:
-        add_maps(maps, stick)
+        add_maps(maps, stick, cars)
 
 
 def main():
@@ -131,6 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--usb", type=Path, help="root of the USB drive")
     parser.add_argument("--maps", type=Path, help="folder with sw_backup.tar and navi_backup.tar1")
+    parser.add_argument("--cars", default="", help="car codes the maps are for, e.g. CN7N (comma separated)")
     parser.add_argument("--package", type=Path, default=here.parent / "dist" / "gen5w.regionkit.zip")
     args = parser.parse_args()
 
@@ -144,7 +147,8 @@ def main():
     try:
         if stick.is_dir():
             logging.getLogger().addHandler(logging.FileHandler(stick / "gen5w-prepare.log", encoding="utf-8"))
-        build(stick, args.package, maps)
+        build(stick, args.package, maps,
+              cars=[c.strip().upper().replace("_", "") for c in args.cars.split(",") if c.strip()])
     except (Stop, OSError, tarfile.TarError) as e:
         log.error("%s", e)
         return 1
