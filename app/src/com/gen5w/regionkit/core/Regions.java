@@ -29,6 +29,11 @@ public final class Regions {
         return "";
     }
 
+    public static String region(String mapCode) {
+        for (String[] r : ALL) if (r[1].equals(mapCode)) return r[0];
+        return "";
+    }
+
     public static boolean confirmed(String region) {
         for (String[] r : ALL) if (r[0].equals(region)) return r[2].equals("yes");
         return false;

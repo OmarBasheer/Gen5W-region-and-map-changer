@@ -45,4 +45,7 @@
     <string name="wrong_car">هذه الخرائط للسيارة %1$s وليست لهذه السيارة (%2$s).</string>
     <string name="unknown_car">لا يمكن التحقق من أن هذه الخرائط تناسب هذه السيارة. للمتابعة اكتب INSTALL أدناه.</string>
     <string name="type_install">اكتب INSTALL للمتابعة.</string>
+    <string name="quick_ready">محرك USB جاهز. تحقق مما يلي واضغط «تطبيق» مرة واحدة:</string>
+    <string name="customise">اختيار الخيارات بنفسي</string>
+    <string name="quick_retry">إذا تغيرت المنطقة ولم تُثبت الخرائط، أعد التشغيل وافتح Region Kit مرة أخرى وسيعرض تثبيت الخرائط.</string>
 </resources>

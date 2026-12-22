@@ -73,7 +73,7 @@ def write_manifest(navi, region, out, cars=()):
     log.info("manifest lists %d files", len(files))
 
 
-def add_maps(source, stick, cars=()):
+def add_maps(source, stick, cars=(), want=None):
     tars = [source / "sw_backup.tar"] + sorted(
         p for p in source.glob("navi_backup.tar*") if p.suffix != ".md5")
     if not tars[0].is_file() or len(tars) < 2:
@@ -96,7 +96,12 @@ def add_maps(source, stick, cars=()):
     found = sorted(p.name for p in nation.iterdir() if p.is_dir()) if nation.is_dir() else []
     if not (navi / "BIN").is_dir() or not found:
         raise Stop("the archives do not contain BIN and DATA/NATION/<code>")
-    region = found[0] if len(found) == 1 else ask(f"Several map codes found {found}. Which one", found[0]).upper()
+    if len(found) == 1:
+        region = found[0]
+    elif want in found:
+        region = want
+    else:
+        region = ask(f"Several map codes found {found}. Which one", found[0]).upper()
     if region not in found:
         raise Stop(f"{region} is not in these maps")
     if region not in CODES:
@@ -109,7 +114,7 @@ def add_maps(source, stick, cars=()):
     log.info("map set %s is ready", region)
 
 
-def build(stick, package, maps=None, replace=False, cars=()):
+def build(stick, package, maps=None, replace=False, cars=(), want=None):
     if not stick.is_dir():
         raise Stop(f"{stick} is not a folder")
     if not package.is_file():
@@ -125,7 +130,7 @@ def build(stick, package, maps=None, replace=False, cars=()):
         encoding="utf-8", newline="\n")
     log.info("package copied")
     if maps:
-        add_maps(maps, stick, cars)
+        add_maps(maps, stick, cars, want)
 
 
 def main():

@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     private final Map<String, Integer> available = new TreeMap<String, Integer>();
 
     // Choices
-    private boolean doLang, doMaps, backup = true;
+    private boolean doLang, doMaps, quick, backup = true;
     private String newRegion = "", currentLang = "", mapCode = "";
     private final Set<String> langs = new LinkedHashSet<String>();
     private Car.Support support = Car.Support.BLOCKED;
@@ -175,10 +175,66 @@ public class MainActivity extends Activity {
         text(getString(support == Car.Support.VERIFIED ? R.string.level_verified
                 : support == Car.Support.UNTESTED ? R.string.level_untested : R.string.level_blocked, car));
         log.info("car", "codes=" + carCodes + " support=" + support);
+        if (quickPlan()) {
+            log.info("screen", "quick flow: " + mapCode + " region " + region + " -> " + newRegion);
+            quick = true;
+            text(getString(R.string.quick_ready));
+            showPlan();
+            link(R.string.customise, new Runnable() {
+                public void run() {
+                    quick = false;
+                    stepTask();
+                }
+            });
+            return;
+        }
+        quick = false;
         text(getString(R.string.engine));
         button(R.string.next, new Runnable() {
             public void run() { stepTask(); }
         });
+    }
+
+    /** Tells a rebuilt map set from the one already installed. */
+    private String stampOf(String pack) {
+        File m = new File(usb, "maps/" + pack + "/" + Manifest.NAME);
+        return pack + ":" + m.length() + ":" + m.lastModified();
+    }
+
+    /**
+     * The drive holds one map set that fits this car and has not been installed yet: fill in every
+     * choice from it, so that one Apply does the lot. Anything unclear goes to the step by step wizard.
+     */
+    private boolean quickPlan() {
+        if (usb == null || support == Car.Support.BLOCKED) return false;
+        List<String> packs = MapInstaller.packs(usb);
+        if (packs.size() != 1) return false;
+        String pack = packs.get(0);
+        if (stampOf(pack).equals(getPreferences(0).getString("installed", ""))) return false;
+        String target = Regions.region(pack);
+        if (target.length() == 0) return false;
+        Set<String> keep = new LinkedHashSet<String>();
+        for (String l : currentLangs.split(",")) if (l.trim().length() > 0) keep.add(l.trim());
+        try {
+            carMatch = Car.match(carCodes,
+                    Manifest.read(new File(usb, "maps/" + pack + "/" + Manifest.NAME)).cars);
+            if (!target.equals(region)) LocalePackage.languageList(new ArrayList<String>(keep));
+        } catch (IOException e) {
+            log.warn("screen", "map set unreadable: " + e.getMessage());
+            return false;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        if (carMatch == Car.Match.NO) return false;
+        doLang = !target.equals(region);
+        doMaps = true;
+        backup = true;
+        newRegion = target;
+        currentLang = "";
+        mapCode = pack;
+        langs.clear();
+        langs.addAll(keep);
+        return true;
     }
 
     private void stepTask() {
@@ -319,6 +375,11 @@ public class MainActivity extends Activity {
                 else stepLanguages();
             }
         });
+        showPlan();
+    }
+
+    /** What will happen, and the one button that does it. */
+    private void showPlan() {
         if (doLang) {
             text(getString(R.string.rv_region, region, newRegion));
             text(getString(R.string.rv_langs, LocalePackage.languageList(new ArrayList<String>(langs))));
@@ -349,7 +410,12 @@ public class MainActivity extends Activity {
                 runJob(new Job() {
                     public boolean run() {
                         if (doLang && !applyLocale()) return false;
-                        return !doMaps || root("maps-install " + mapCode + (backup ? " backup" : " no-backup") + accept);
+                        if (!doMaps) return true;
+                        if (!root("maps-install " + mapCode + (backup ? " backup" : " no-backup") + accept)) {
+                            return false;
+                        }
+                        getPreferences(0).edit().putString("installed", stampOf(mapCode)).commit();
+                        return true;
                     }
                 });
             }
@@ -365,7 +431,11 @@ public class MainActivity extends Activity {
                     public void onClick(DialogInterface d, int which) {
                         runJob(new Job() {
                             public boolean run() {
-                                if (maps) return root("maps-restore");
+                                if (maps) {
+                                    if (!root("maps-restore")) return false;
+                                    getPreferences(0).edit().remove("installed").commit();
+                                    return true;
+                                }
                                 if (!root("lang-undo")) return false;
                                 if (!env.run(NEMESIS, "pkg-list").out.contains("\n" + LocalePackage.ID + "|")
                                         && !env.run(NEMESIS, "pkg-list").out.startsWith(LocalePackage.ID + "|")) {
@@ -415,8 +485,9 @@ public class MainActivity extends Activity {
                         String details = tail(new File(env.logDir, session + ".log"))
                                 + tail(new File(getFilesDir(), session + "-app.log"));
                         begin(done ? R.string.done : R.string.failed, null);
+                        if (!done && doMaps && quick) text(getString(R.string.quick_retry));
                         text(details).setTextSize(16);
-                        if (done) button(R.string.reboot, new Runnable() {
+                        if (done || (doMaps && quick)) button(R.string.reboot, new Runnable() {
                             public void run() {
                                 new Thread() {
                                     @Override

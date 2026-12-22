@@ -45,4 +45,7 @@
     <string name="wrong_car">These maps are for %1$s, not for this car (%2$s).</string>
     <string name="unknown_car">It cannot be checked that these maps fit this car. To continue anyway, type INSTALL below.</string>
     <string name="type_install">Type INSTALL to continue.</string>
+    <string name="quick_ready">The USB drive is ready. Check this and press Apply once:</string>
+    <string name="customise">Choose the options myself</string>
+    <string name="quick_retry">If the region changed but the maps did not install, restart and open Region Kit again. It will offer the maps.</string>
 </resources>

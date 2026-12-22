@@ -1,0 +1,57 @@
+name: Windows app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller==6.11.1
+      - run: pyinstaller --onefile --windowed --name Gen5W-Map-App --paths pc --add-data "releases/gen5w.regionkit.zip;." pc/app.py
+      - name: Self test the exe
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/Gen5W-Map-App.exe -ArgumentList --selftest -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "self test hung" }
+          if ($p.ExitCode -ne 0) { throw "self test failed: $($p.ExitCode)" }
+      - name: Show what nudl lists (checks the model parser against real output)
+        shell: bash
+        continue-on-error: true
+        run: |
+          cd pc
+          python - <<'PY'
+          import logging, subprocess, tempfile
+          from pathlib import Path
+          import make_map_usb as kit
+          logging.basicConfig(level=logging.INFO)
+          nudl = kit.fetch_nudl(Path(tempfile.mkdtemp()))
+          for region in ("US", "ME"):
+              text = subprocess.run([str(nudl), "list", "-b", "hyundai", "-r", region],
+                                    capture_output=True, text=True, errors="replace").stdout
+              print(region, "lines:", len(text.splitlines()), "Gen5W rows:", len(kit.gen5w_models(text)))
+              print("\n".join(text.splitlines()[:15]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gen5W-Map-App
+          path: dist/Gen5W-Map-App.exe
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=v$(sed -n 's/^package-version=//p' package/NEMESIS.data | tr -d '\r')
+          if gh release view "$version" >/dev/null 2>&1; then
+            gh release upload "$version" dist/Gen5W-Map-App.exe --clobber
+          else
+            gh release create "$version" dist/Gen5W-Map-App.exe --title "$version" --target "$GITHUB_SHA" \
+              --notes "Windows app. The car app is built in. Not yet tried on a real map install."
+          fi

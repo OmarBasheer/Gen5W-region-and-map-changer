@@ -154,15 +154,46 @@ def ask_region(logged, remembered):
     return region
 
 
-def download(nudl, brand, region, car, settings, work):
-    listing = subprocess.run([str(nudl), "list", "-b", brand, "-r", region],
-                             capture_output=True, text=True, errors="replace")
+def list_models(nudl, brand, region, **popen):
+    listing = subprocess.run([str(nudl), "list", "-b", brand, "-r", region], capture_output=True,
+                             text=True, errors="replace", stdin=subprocess.DEVNULL, **popen)
     if listing.returncode != 0:
         log.error("%s", listing.stderr.strip())
         raise Stop("nudl could not list models (check the internet connection)")
     rows = gen5w_models(listing.stdout)
     if not rows:
         raise Stop(f"no Android Gen5W (S5W_M) models listed for {brand} in region {region}")
+    return rows
+
+
+def fetch_maps(nudl, brand, region, model, rows, work, run=None, choose_version=None):
+    """Downloads one model's maps into work and marks the folder as finished."""
+    run = run or (lambda command: subprocess.run(command).returncode)
+    chosen = [row for row in rows if row["model"] == model]
+    if not chosen:
+        raise Stop(f"{model or 'nothing'} is not one of the model IDs listed")
+    cars = sorted({row["car"] for row in chosen})
+    out = work / f"{brand}-{region}-{model}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / MARKER).unlink(missing_ok=True)
+    command = [str(nudl), "download", "-b", brand, "-r", region, "-m", model, "-o", str(out)]
+    versions = sorted({row["version"] for row in chosen})
+    if len(versions) == 1:
+        command += ["-v", versions[0]]  # never a non-Gen5W firmware under the same model ID
+    log.info("downloading to %s (several GB; run this again to resume if it stops)", out)
+    if run(command) != 0:
+        version = choose_version(versions) if choose_version and len(versions) > 1 else None
+        if version not in versions or run(command + ["-v", version]) != 0:
+            raise Stop("download did not finish")
+    if not map_folder(out):
+        raise Stop(f"the download has no sw_backup.tar + navi_backup.tar1; send the file list of {out}")
+    (out / MARKER).write_text(json.dumps({"brand": brand, "region": region, "model": model, "cars": cars,
+                                          "date": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
+    return out
+
+
+def download(nudl, brand, region, car, settings, work):
+    rows = list_models(nudl, brand, region)
     mine = [row for row in rows if car and row["car"] == car]
     print(f"\nModels for {brand}, region {region}" + (f" matching your car {car}" if mine else "") + ":\n")
     print("\n".join(row["line"] for row in (mine or rows)))
@@ -173,33 +204,14 @@ def download(nudl, brand, region, car, settings, work):
     key = f"{brand}|{region}|{car or ''}"
     suggestion = ids[0] if len(ids) == 1 else settings.get("models", {}).get(key)
     model = ask("Model ID (first column above)", suggestion)
-    chosen = [row for row in rows if row["model"] == model]
-    if not chosen:
-        raise Stop(f"{model or 'nothing'} is not one of the model IDs listed")
-    settings.setdefault("models", {})[key] = model
-    cars = sorted({row["car"] for row in chosen})
-    if car and car not in cars:
+    cars = sorted({row["car"] for row in rows if row["model"] == model})
+    if cars:
+        settings.setdefault("models", {})[key] = model
+    if car and cars and car not in cars:
         log.warning("%s is for %s, not for your car %s; Region Kit will refuse these maps",
                     model, ", ".join(cars), car)
-    out = work / f"{brand}-{region}-{model}"
-    out.mkdir(parents=True, exist_ok=True)
-    (out / MARKER).unlink(missing_ok=True)
-    command = [str(nudl), "download", "-b", brand, "-r", region, "-m", model, "-o", str(out)]
-    versions = sorted({row["version"] for row in chosen})
-    if len(versions) == 1:
-        command += ["-v", versions[0]]  # never a non-Gen5W firmware under the same model ID
-    log.info("downloading to %s (several GB; run this again to resume if it stops)", out)
-    if subprocess.run(command).returncode != 0:
-        version = None
-        if len(versions) > 1:
-            version = ask("Download failed. Type one of these versions, or Enter to stop: " + " ".join(versions))
-        if version not in versions or subprocess.run(command + ["-v", version]).returncode != 0:
-            raise Stop("download did not finish")
-    if not map_folder(out):
-        raise Stop(f"the download has no sw_backup.tar + navi_backup.tar1; send the file list of {out}")
-    (out / MARKER).write_text(json.dumps({"brand": brand, "region": region, "model": model, "cars": cars,
-                                          "date": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
-    return out
+    return fetch_maps(nudl, brand, region, model, rows, work, choose_version=lambda versions: ask(
+        "Download failed. Type one of these versions, or Enter to stop: " + " ".join(versions)))
 
 
 def saved_downloads(work):
