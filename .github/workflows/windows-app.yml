@@ -36,7 +36,7 @@ jobs:
               text = subprocess.run([str(nudl), "list", "-b", "hyundai", "-r", region],
                                     capture_output=True, text=True, errors="replace").stdout
               print(region, "lines:", len(text.splitlines()), "Gen5W rows:", len(kit.gen5w_models(text)))
-              print("\n".join(text.splitlines()[:15]))
+              print("\n".join(line for line in text.splitlines() if "CN7" in line))
           PY
       - uses: actions/upload-artifact@v4
         with:

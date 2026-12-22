@@ -155,8 +155,13 @@ class App:
             by_model.setdefault(r["model"], []).append(r)
         self.model_ids = sorted(by_model, key=lambda m: (car not in {r["car"] for r in by_model[m]}, m))
         self.rows = rows
-        self.model["values"] = [
-            f"{m}  (car code {', '.join(sorted({r['car'] for r in by_model[m]}))})" for m in self.model_ids]
+        labels = []
+        for m in self.model_ids:
+            quoted = by_model[m][0]["line"].split('"')
+            name = quoted[1] if len(quoted) > 2 else m
+            codes = ", ".join(sorted({r["car"] for r in by_model[m]}))
+            labels.append(f"{name}  (car code {codes}, {m})")
+        self.model["values"] = labels
         self.model.set("")
         mine = [m for m in self.model_ids if car in {r["car"] for r in by_model[m]}]
         if len(mine) == 1:
