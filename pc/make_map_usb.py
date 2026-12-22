@@ -18,7 +18,10 @@ import drive_picker
 import prepare_usb
 from prepare_usb import Stop, ask
 
-REGIONS = ("US", "ME", "KR", "CA", "IN", "ID", "JP", "BR", "SG", "RU", "TR")
+REGION_NAMES = {"US": "United States", "ME": "Middle East", "KR": "Korea", "CA": "Canada", "IN": "India",
+                "ID": "Indonesia", "JP": "Japan", "BR": "Brazil", "SG": "Singapore", "RU": "Russia",
+                "TR": "Turkey"}
+REGIONS = tuple(REGION_NAMES)
 BRANDS = ("hyundai", "kia", "genesis")
 SETTINGS = Path.home() / ".gen5w-maps.json"
 MARKER = "gen5w-download.json"  # written only after a download has finished
@@ -130,6 +133,25 @@ def choose(question, options, default):
             if answer.lower() in (str(number), option.lower()):
                 return option
         print("Please type one of the numbers.")
+
+
+def ask_region(logged, remembered):
+    """The region to get maps for. A car log is only a hint: it can predate a region change."""
+    yes = "Yes, it is already changed"
+    no = "No, not yet (or I am keeping my region)"
+    if logged in REGIONS:
+        print(f"\nYour car's last log showed region {logged} ({REGION_NAMES[logged]}).")
+    changed = choose("Have you already changed your head unit's region in Region Kit", (yes, no), None) == yes
+    question = ("Which region is your head unit set to now" if changed
+                else "Which region do you want your head unit to be")
+    labels = [f"{code} - {name}" for code, name in REGION_NAMES.items()]
+    default = logged if changed and logged in REGIONS else remembered
+    default = str(REGIONS.index(default) + 1) if default in REGIONS else None
+    region = REGIONS[labels.index(choose(question + " (the maps will be for it)", labels, default))]
+    if not changed and region != logged:
+        print(f"\nBefore installing these maps, change the region to {region} in Region Kit "
+              "(\"Change region and languages\").")
+    return region
 
 
 def download(nudl, brand, region, car, settings, work):
@@ -244,12 +266,8 @@ def run(args, ui):
             raise Stop("the saved download is damaged; download it again")
     else:
         brand = choose("Car brand", BRANDS, settings.get("brand", "hyundai"))
-        region = car.get("region")
-        if region in REGIONS:
-            log.info("region %s (what your head unit is set to)", region)
-        else:
-            region = choose("Region your head unit is set to now (first screen of Region Kit)",
-                            REGIONS, settings.get("region"))
+        region = ask_region(car.get("region"), settings.get("region"))
+        log.info("maps for region %s", region)
         settings.update(brand=brand, region=region)
         free = shutil.disk_usage(args.work).free >> 30
         if free < 30:
@@ -265,8 +283,8 @@ def run(args, ui):
 
     text = drive_picker.summary(stick, region)
     if car.get("region") and car["region"] != region:
-        text += (f"\n\nWarning: your head unit was set to {car['region']} but these maps are for {region}. "
-                 "Change the region in Region Kit before installing them.")
+        text += (f"\n\nNote: your car's last log showed region {car['region']}; these maps are for {region}. "
+                 "If you have not changed the region yet, do that in Region Kit before installing them.")
     if car.get("car") and cars and car["car"] not in cars:
         text += (f"\n\nWarning: these maps are for {', '.join(cars)} but your car is {car['car']}. "
                  "Region Kit will refuse to install them.")

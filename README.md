@@ -17,7 +17,8 @@ another region's offline maps. **Untested on a real head unit.**
 
 ## One step on Windows
 Double-click `make_map_usb.bat`. Pick the USB drive in the window (only removable drives are listed), confirm
-your car model, and confirm the write. Region and car code are read from the drive's `gen5w-logs`.
+your car model, and confirm the write. It asks whether you have already changed the region and which one the maps
+should be for. The car code, and a region hint, come from the drive's `gen5w-logs`.
 
 No drive yet? Choose "Download to this PC only". Later, run it again and choose "Write the USB drive from a
 saved download"; it checks the saved files and needs no internet once downloaded.
