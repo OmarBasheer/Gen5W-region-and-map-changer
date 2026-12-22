@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
                 env.prop("ro.build.display.id"), region, currentLangs,
                 nations == null ? none : Arrays.toString(nations),
                 usb == null ? none : usb.getPath(),
-                usb == null ? none : MapInstaller.packs(usb).toString()));
+                usb == null ? none : String.valueOf(MapInstaller.packs(usb))));
         text(getString(R.string.engine));
         button(R.string.next, new Runnable() {
             public void run() { stepTask(); }

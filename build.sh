@@ -8,6 +8,13 @@ rm -rf "$B" dist && mkdir -p "$B/gen" "$B/classes" "$B/pkg/app" dist
 aapt package -f -m -M app/AndroidManifest.xml -S app/res -I "$JAR" -J "$B/gen" -F "$B/res.apk"
 javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" -d "$B/classes" \
     $(find app/src "$B/gen" -name '*.java')
+# javac 18+ calls Object methods on interface types as interface methods, which Android 4.4 cannot
+# resolve (NoSuchMethodError at run time). Fail the build instead.
+if javap -c -p $(find "$B/classes" -name '*.class') \
+        | grep -E 'InterfaceMethod .*\.(toString|getClass|wait|notify|notifyAll):\('; then
+    echo "error: use String.valueOf(x) instead of x.toString() on an interface type" >&2
+    exit 1
+fi
 dalvik-exchange --dex --output="$B/classes.dex" "$B/classes"
 cp "$B/res.apk" "$B/unsigned.apk"
 (cd "$B" && zip -qj unsigned.apk classes.dex)
