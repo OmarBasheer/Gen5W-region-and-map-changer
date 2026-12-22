@@ -189,7 +189,8 @@ public class MainActivity extends Activity {
         final CheckBox m = check(getString(R.string.task_maps), doMaps);
         // An interrupted install must stay retryable even though the maps now look unknown.
         final boolean mapsAllowed = usb != null && (support != Car.Support.BLOCKED
-                || new MapInstaller(env, log).interrupted());
+                || new MapInstaller(env, log).interrupted()
+                || new File(usb, "gen5w-backup").isDirectory()); // the root side still checks
         m.setEnabled(mapsAllowed);
         if (!mapsAllowed) m.setChecked(false);
         link(R.string.undo_lang, new Runnable() {
