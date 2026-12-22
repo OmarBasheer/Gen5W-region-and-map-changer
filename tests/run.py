@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Tests the PC tool, then runs the Java installer against the stick it built."""
+import argparse
 import io
 import subprocess
 import sys
 import tarfile
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pc"))
@@ -48,6 +50,37 @@ with tempfile.TemporaryDirectory() as tmp:
     except prepare_usb.Stop:
         pass
     print("OK PC tool")
+
+    import make_map_usb
+    fake = tmp / "nudl-dir" / "nudl"
+    fake.parent.mkdir()
+    fake.write_text(f"""#!{sys.executable}
+import shutil, sys
+a = sys.argv[1:]
+if a == ["--help"]: print("Commands: list download")
+elif a[0] == "list": print("CN7N 1.0")
+elif a[0] == "download":
+    out = a[a.index("-o") + 1]
+    for n in ("sw_backup.tar", "navi_backup.tar1"): shutil.copy({str(src)!r} + "/" + n, out)
+""")
+    fake.chmod(0o755)
+    stick2 = tmp / "stick2"
+    stick2.mkdir()
+    make_map_usb.SETTINGS = tmp / "settings.json"
+    answers = iter(["", "ME", "CN7N", str(stick2)])
+    with mock.patch("builtins.input", lambda _: next(answers)):
+        make_map_usb.run(argparse.Namespace(nudl=fake.parent, work=tmp / "work", package=package))
+    assert (stick2 / "maps/MES/manifest.tsv").is_file()
+    gui = tmp / "gui" / "nudl-gui"
+    gui.parent.mkdir()
+    gui.write_text("#!/bin/sh\nexit 0\n")
+    gui.chmod(0o755)
+    try:
+        make_map_usb.find_nudl(gui.parent)
+        raise AssertionError("window-only build accepted")
+    except prepare_usb.Stop:
+        pass
+    print("OK one-step tool")
 
     classes = tmp / "classes"
     core = sorted((ROOT / "app/src/com/gen5w/regionkit/core").glob("*.java"))

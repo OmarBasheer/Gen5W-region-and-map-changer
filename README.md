@@ -15,6 +15,10 @@ another region's offline maps. **Untested on a real head unit.**
 4. **First run:** check the first screen, then close without applying. Send the file in `gen5w-logs/` for review.
 5. Choose region/languages and/or maps, check the review screen, apply, restart.
 
+## One step on Windows
+Double-click `make_map_usb.bat`. It downloads the maps with the nudl command line tool and builds the drive.
+Needs Python 3. Downloads are kept in `gen5w-maps` in your user folder.
+
 ## Undo
 - Wizard: "Undo region and language changes" or "Restore the previous maps".
 - Unit will not boot properly after a region change: copy the `recovery/` files to the root of an empty
