@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         log = new Log(new File(getFilesDir(), session + "-app.log"));
+        catchCrashes();
+        log.info("screen", "created");
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -77,6 +79,39 @@ public class MainActivity extends Activity {
         root.addView(buttons);
         setContentView(root);
         stepCheck();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        log.info("screen", "stopped, finishing=" + isFinishing());
+        saveAppLog();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        log.info("screen", "destroyed, finishing=" + isFinishing());
+        saveAppLog();
+    }
+
+    /** Writes any crash to the app log and the USB drive before Android closes the app. */
+    private void catchCrashes() {
+        final Thread.UncaughtExceptionHandler next = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            public void uncaughtException(Thread t, Throwable e) {
+                log.error("crash", android.util.Log.getStackTraceString(e));
+                copyAppLog();
+                if (next != null) next.uncaughtException(t, e);
+            }
+        });
+    }
+
+    private void saveAppLog() {
+        new Thread() {
+            @Override
+            public void run() { copyAppLog(); }
+        }.start();
     }
 
     @Override
@@ -99,8 +134,21 @@ public class MainActivity extends Activity {
                 currentLangs = env.prop("persist.sys.language_list");
                 scanLanguages();
                 root("probe");
+                log.info("screen", "check finished, drawing results");
                 ui.post(new Runnable() {
-                    public void run() { showCheck(); }
+                    public void run() {
+                        try {
+                            showCheck();
+                            log.info("screen", "results shown");
+                        } catch (Throwable t) {
+                            // Shown on screen as well, so a photo is enough to report it.
+                            String trace = android.util.Log.getStackTraceString(t);
+                            log.error("screen", trace);
+                            page.removeAllViews();
+                            text(trace).setTextSize(14);
+                        }
+                        saveAppLog();
+                    }
                 });
             }
         }.start();
