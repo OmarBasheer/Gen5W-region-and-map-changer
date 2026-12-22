@@ -1,25 +1,33 @@
 #!/usr/bin/env python3
 """Downloads map data with the nudl command line tool and builds the Region Kit USB drive."""
 import argparse
+import hashlib
 import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
 import zipfile
 from pathlib import Path
 
+import drive_picker
 import prepare_usb
 from prepare_usb import Stop, ask
 
 REGIONS = ("US", "ME", "KR", "CA", "IN", "ID", "JP", "BR", "SG", "RU", "TR")
 BRANDS = ("hyundai", "kia", "genesis")
 SETTINGS = Path.home() / ".gen5w-maps.json"
-DEFAULT_NUDL = Path.home() / "OneDrive" / "Desktop" / "nudl-dev-x86_64-pc-windows-msvc"
+
+# nudl (GPL-3.0, github.com/chenxiaolong/nudl) is fetched from its author's releases, not shipped with
+# this kit. The version is pinned; the hash was taken from a download whose SSH signature verified.
+NUDL_VERSION = "1.4.0"
+NUDL_ZIP = f"nudl-{NUDL_VERSION}-x86_64-pc-windows-msvc.zip"
+NUDL_URL = f"https://github.com/chenxiaolong/nudl/releases/download/v{NUDL_VERSION}/{NUDL_ZIP}"
+NUDL_SHA256 = "d9c441c108f4c0eab35fd8754c2dd58437c076d08e55801a04ab0e3f38429c2b"
 RELEASES = "https://github.com/chenxiaolong/nudl/releases"
-API = "https://api.github.com/repos/chenxiaolong/nudl/releases/latest"
 log = logging.getLogger("make_map_usb")
 
 
@@ -33,36 +41,34 @@ def is_cli(exe):
     return out.returncode == 0 and "download" in out.stdout and "list" in out.stdout
 
 
-def find_nudl(where):
-    if where.is_file():
-        candidates = [where]
-    else:
-        candidates = sorted(p for p in where.rglob("nudl*") if p.is_file()
-                            and (p.suffix.lower() == ".exe" or os.name != "nt"))
-    for exe in candidates:
-        log.info("checking %s", exe)
-        if is_cli(exe):
-            return exe
-    raise Stop(f"no nudl command line program in {where}. If that folder only has the window "
-               f"version, get the command line zip for Windows from {RELEASES}")
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def fetch_nudl(dest):
-    """Downloads the official Windows command line release of nudl, after asking."""
-    if os.name != "nt" or not ask("Download nudl from its official GitHub page now? (y/n)", "y").lower().startswith("y"):
-        raise Stop(f"get the command line zip for Windows from {RELEASES}")
-    with urllib.request.urlopen(API, timeout=30) as reply:
-        assets = json.load(reply)["assets"]
-    wanted = [a for a in assets if re.fullmatch(r"nudl-[\d.]+-x86_64-pc-windows-msvc\.zip", a["name"])]
-    if not wanted:
-        raise Stop(f"no Windows download found; get it from {RELEASES}")
+    """Returns the pinned nudl.exe, downloading it if needed. Nothing unverified is ever run."""
     dest.mkdir(parents=True, exist_ok=True)
-    archive = dest / wanted[0]["name"]
-    log.info("downloading %s", wanted[0]["browser_download_url"])
-    urllib.request.urlretrieve(wanted[0]["browser_download_url"], archive)
+    archive = dest / NUDL_ZIP
+    if not archive.is_file() or sha256(archive) != NUDL_SHA256:
+        log.info("getting nudl %s from %s", NUDL_VERSION, NUDL_URL)
+        part = archive.with_suffix(".part")
+        try:
+            with urllib.request.urlopen(NUDL_URL, timeout=60) as reply, open(part, "wb") as out:
+                shutil.copyfileobj(reply, out)
+        except OSError as e:
+            raise Stop(f"could not download nudl ({e}). Check the internet connection and run this again")
+        if sha256(part) != NUDL_SHA256:
+            part.unlink()
+            raise Stop("the downloaded nudl does not match its expected checksum; it was not run")
+        part.replace(archive)
     with zipfile.ZipFile(archive) as z:
-        z.extractall(dest)
-    return find_nudl(dest)
+        z.extract("nudl.exe", dest)
+        z.extract("LICENSE", dest)
+    return dest / "nudl.exe"
 
 
 def from_car_logs(stick):
@@ -80,34 +86,12 @@ def from_car_logs(stick):
     return found
 
 
-def pick_drive():
-    drives = usb_drives()
-    if len(drives) == 1:
-        print(f"Using USB drive {drives[0]}")
-        return Path(drives[0])
-    if drives:
-        print("Removable drives: " + ", ".join(drives))
-    stick = Path(ask("USB drive (for example E:\\)"))
-    if not stick.is_dir() or str(stick) == ".":
-        raise Stop("that drive is not there")
-    return stick
-
-
 def map_folder(root):
     """The folder under root that holds the two map archives."""
     for tar in sorted(root.rglob("sw_backup.tar")):
         if (tar.parent / "navi_backup.tar1").is_file():
             return tar.parent
     return None
-
-
-def usb_drives():
-    if os.name != "nt":
-        return []
-    import ctypes
-    mask = ctypes.windll.kernel32.GetLogicalDrives()
-    drives = [f"{chr(65 + i)}:\\" for i in range(26) if mask >> i & 1]
-    return [d for d in drives if ctypes.windll.kernel32.GetDriveTypeW(d) == 2]  # 2 = removable
 
 
 def choose(question, options, default):
@@ -149,7 +133,7 @@ def download(nudl, brand, region, car, settings, work):
     return out
 
 
-def run(args):
+def run(args, ui):
     settings = {}
     if SETTINGS.is_file():
         try:
@@ -160,23 +144,21 @@ def run(args):
     package = args.package
     if not package.is_file():
         raise Stop(f"package not found: {package}")
-    print("\nPlug in the USB drive you use in the car (exFAT).")
-    stick = pick_drive()
+    stick = ui.pick_drive()
     logging.getLogger().addHandler(logging.FileHandler(stick / "gen5w-prepare.log", encoding="utf-8"))
+    log.info("drive %s", stick)
     car = from_car_logs(stick)
     if car:
         log.info("read from your car's log: %s", car)
 
-    where = args.nudl or Path(settings.get("nudl") or DEFAULT_NUDL)
-    try:
-        if not where.exists():
-            raise Stop(f"{where} does not exist")
-        nudl = find_nudl(where)
-    except Stop as e:
-        log.warning("%s", e)
-        where = args.work / "nudl"
-        nudl = find_nudl(where) if any(where.rglob("nudl.exe")) else fetch_nudl(where)
-    settings["nudl"] = str(where)
+    if args.nudl:
+        if not args.nudl.is_file() or not is_cli(args.nudl):
+            raise Stop(f"{args.nudl} is not the nudl command line program")
+        nudl = args.nudl
+    elif os.name == "nt":
+        nudl = fetch_nudl(args.work / f"nudl-{NUDL_VERSION}")
+    else:
+        raise Stop(f"on this system, get nudl from {RELEASES} and pass --nudl")
 
     brand = choose("Car brand", BRANDS, settings.get("brand", "hyundai"))
     region = car.get("region")
@@ -187,27 +169,37 @@ def run(args):
                         REGIONS, settings.get("region"))
     settings.update(brand=brand, region=region)
 
+    args.work.mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(args.work).free >> 30
+    if free < 30:
+        log.warning("only %d GB free in %s; the download may not fit", free, args.work)
     out = download(nudl, brand, region, car.get("car"), settings, args.work)
     SETTINGS.write_text(json.dumps(settings), encoding="utf-8")
     maps = map_folder(out)
     if not maps:
         raise Stop(f"the download has no sw_backup.tar + navi_backup.tar1; send the file list of {out}")
+    if not ui.confirm(drive_picker.summary(stick, region)):
+        raise Stop("cancelled; nothing was written to the drive")
     prepare_usb.build(stick, package, maps)
 
 
 def main():
     here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--nudl", type=Path, help="nudl program or the folder holding it")
+    parser.add_argument("--nudl", type=Path, help="use this nudl program instead of the pinned download")
     parser.add_argument("--work", type=Path, default=Path.home() / "gen5w-maps",
                         help="where downloads are kept (outside OneDrive)")
     parser.add_argument("--package", type=Path, default=here.parent / "dist" / "gen5w.regionkit.zip")
+    args = parser.parse_args()
+    args.work.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",
-                        handlers=[logging.StreamHandler()])
+                        handlers=[logging.StreamHandler(),
+                                  logging.FileHandler(args.work / "gen5w-maps.log", encoding="utf-8")])
     try:
-        run(parser.parse_args())
+        run(args, drive_picker.make_ui())
     except (Stop, OSError, prepare_usb.tarfile.TarError) as e:
         log.error("%s", e)
+        log.info("full log: %s", args.work / "gen5w-maps.log")
         return 1
     except (KeyboardInterrupt, EOFError):
         log.error("cancelled")

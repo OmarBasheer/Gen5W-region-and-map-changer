@@ -16,9 +16,12 @@ another region's offline maps. **Untested on a real head unit.**
 5. Choose region/languages and/or maps, check the review screen, apply, restart.
 
 ## One step on Windows
-Plug in the drive you used in the car and double-click `make_map_usb.bat`. It reads your region and car code
-from that drive, gets nudl if needed, downloads the maps and builds the drive. It offers to install Python if
-missing. Downloads are kept in `gen5w-maps` in your user folder.
+Double-click `make_map_usb.bat`. Pick the USB drive in the window (only removable drives are listed), confirm
+your car model, and confirm the write. Region and car code are read from the drive's `gen5w-logs`.
+
+nudl is not included. The tool downloads version 1.4.0 (GPL-3.0) from its author's GitHub releases and runs it
+only if the SHA-256 matches. Downloads and the log `gen5w-maps.log` are in `gen5w-maps` in your user folder.
+Needs Python 3; the launcher offers to install it.
 
 ## Undo
 - Wizard: "Undo region and language changes" or "Restore the previous maps".

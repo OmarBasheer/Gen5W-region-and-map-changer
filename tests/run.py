@@ -70,20 +70,36 @@ elif a[0] == "download":
     (stick2 / "gen5w-logs/a.log").write_text("x ro.build.product=CN7N.USA.0000\nx ro.product.locale.region=ME\n")
     assert make_map_usb.from_car_logs(stick2) == {"region": "ME", "car": "CN7N"}
     make_map_usb.SETTINGS = tmp / "settings.json"
-    answers = iter(["", ""])  # brand, model: all else is detected
-    make_map_usb.usb_drives = lambda: [str(stick2)]
-    with mock.patch("builtins.input", lambda _: next(answers)):
-        make_map_usb.run(argparse.Namespace(nudl=fake.parent, work=tmp / "work", package=package))
-    assert (stick2 / "maps/MES/manifest.tsv").is_file()
-    gui = tmp / "gui" / "nudl-gui"
-    gui.parent.mkdir()
-    gui.write_text("#!/bin/sh\nexit 0\n")
-    gui.chmod(0o755)
+    import drive_picker
+    drives = lambda: [{"path": str(stick2), "label": "CAR", "fs": "exFAT", "free": 5e10, "total": 6e10}]
+    args = argparse.Namespace(nudl=fake, work=tmp / "work", package=package)
+
+    def one_step(answers):
+        answers = iter(answers)
+        with mock.patch("builtins.input", lambda _: next(answers)):
+            make_map_usb.run(args, drive_picker.ConsoleUI(drives))
+
     try:
-        make_map_usb.find_nudl(gui.parent)
-        raise AssertionError("window-only build accepted")
+        one_step(["1", "", "", "n"])  # drive, brand, model, refuse at the confirmation
+        raise AssertionError("wrote without confirmation")
     except prepare_usb.Stop:
-        pass
+        assert not (stick2 / "NEMESIS.data").exists()
+    one_step(["1", "", "", "y"])
+    assert (stick2 / "maps/MES/manifest.tsv").is_file()
+
+    cache = tmp / "cache"
+    cache.mkdir()
+    with mock.patch("urllib.request.urlopen", lambda *a, **k: io.BytesIO(b"tampered")):
+        try:
+            make_map_usb.fetch_nudl(cache)
+            raise AssertionError("accepted a wrong checksum")
+        except prepare_usb.Stop:
+            assert not list(cache.iterdir())
+    real = Path("/tmp/nudlrel") / make_map_usb.NUDL_ZIP
+    if real.is_file():
+        with mock.patch("urllib.request.urlopen", lambda *a, **k: open(real, "rb")):
+            assert make_map_usb.fetch_nudl(cache).stat().st_size > 1_000_000
+        print("OK pinned nudl release")
     print("OK one-step tool")
 
     classes = tmp / "classes"

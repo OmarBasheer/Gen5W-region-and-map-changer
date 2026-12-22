@@ -60,7 +60,9 @@ def md5(path):
 def write_manifest(navi, region, out):
     files = sorted(p for p in navi.rglob("*") if p.is_file())
     lines = [f"# region={region}"]
-    for path in files:
+    for number, path in enumerate(files, 1):
+        if number % max(1, len(files) // 10) == 0:
+            log.info("checksums: %d of %d files", number, len(files))
         rel = path.relative_to(navi).as_posix()
         if "\t" in rel or "\n" in rel:
             raise Stop(f"unsupported file name: {rel!r}")
