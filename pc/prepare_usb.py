@@ -8,7 +8,7 @@ import sys
 import tarfile
 from pathlib import Path
 
-CODES = ("MES", "KOR", "USA", "EUR", "RUS", "AUS")
+CODES = ("MES", "KOR", "USA", "CAN", "IND", "IDN", "JPN", "BRA", "SGP", "RUS", "TUR")
 log = logging.getLogger("prepare_usb")
 
 

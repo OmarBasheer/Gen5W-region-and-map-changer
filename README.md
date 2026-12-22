@@ -22,6 +22,7 @@ another region's offline maps. **Untested on a real head unit.**
 
 ## Not confirmed
 - Region codes other than ME and KR.
+- Europe and Australia are not offered: their units appear to run Linux (S5W_L), which NEMESIS does not support.
 - Whether your firmware has translations for an added language.
 - Whether new maps need activation, and the map layout on your unit.
 - The navigation data erase (`pm clear`) removes saved destinations.

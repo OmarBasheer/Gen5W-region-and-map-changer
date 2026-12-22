@@ -2,7 +2,9 @@ package com.gen5w.regionkit.core;
 
 /**
  * System region (ro.product.locale.region) to map folder (DATA/NATION/x).
- * ME and KR are named by the source projects; the others are not confirmed on a unit.
+ * ME and KR are named by the source projects; the others come from public firmware names and are
+ * not confirmed on a unit. Europe and Australia are left out: their units appear to run Linux
+ * (S5W_L), so their maps are unlikely to fit an Android unit.
  */
 public final class Regions {
     private Regions() {}
@@ -12,9 +14,14 @@ public final class Regions {
         {"ME", "MES", "yes"},
         {"KR", "KOR", "yes"},
         {"US", "USA", "no"},
-        {"EU", "EUR", "no"},
+        {"CA", "CAN", "no"},
+        {"IN", "IND", "no"},
+        {"ID", "IDN", "no"},
+        {"JP", "JPN", "no"},
+        {"BR", "BRA", "no"},
+        {"SG", "SGP", "no"},
         {"RU", "RUS", "no"},
-        {"AU", "AUS", "no"},
+        {"TR", "TUR", "no"},
     };
 
     public static String mapCode(String region) {
