@@ -67,7 +67,8 @@ class ConsoleUI:
 
 
 class WindowUI:
-    def __init__(self):
+    def __init__(self, drives=removable_drives):
+        self.drives = drives
         import tkinter
         from tkinter import messagebox
         self.tk, self.messagebox = tkinter, messagebox
@@ -84,7 +85,7 @@ class WindowUI:
         box.pack(padx=12)
 
         def refresh():
-            found[:] = removable_drives()
+            found[:] = self.drives()
             box.delete(0, "end")
             for drive in found:
                 box.insert("end", describe(drive))

@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -20,6 +21,10 @@ from prepare_usb import Stop, ask
 REGIONS = ("US", "ME", "KR", "CA", "IN", "ID", "JP", "BR", "SG", "RU", "TR")
 BRANDS = ("hyundai", "kia", "genesis")
 SETTINGS = Path.home() / ".gen5w-maps.json"
+MARKER = "gen5w-download.json"  # written only after a download has finished
+NOW, LATER, SAVED = ("Download the maps and write the USB drive now",
+                     "Download to this PC only (write the USB drive later)",
+                     "Write the USB drive from a saved download")
 
 # nudl (GPL-3.0, github.com/chenxiaolong/nudl) is fetched from its author's releases, not shipped with
 # this kit. The version is pinned; the hash was taken from a download whose SSH signature verified.
@@ -124,13 +129,31 @@ def download(nudl, brand, region, car, settings, work):
     settings["model"] = model
     out = work / f"{brand}-{region}-{model}"
     out.mkdir(parents=True, exist_ok=True)
+    (out / MARKER).unlink(missing_ok=True)
     command = [str(nudl), "download", "-b", brand, "-r", region, "-m", model, "-o", str(out)]
     log.info("downloading to %s (several GB; run this again to resume if it stops)", out)
     if subprocess.run(command).returncode != 0:
         version = ask("Download failed. If nudl listed several versions, type one (or Enter to stop)")
         if not version or subprocess.run(command + ["-v", version]).returncode != 0:
             raise Stop("download did not finish")
+    if not map_folder(out):
+        raise Stop(f"the download has no sw_backup.tar + navi_backup.tar1; send the file list of {out}")
+    (out / MARKER).write_text(json.dumps({"brand": brand, "region": region, "model": model,
+                                          "date": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
     return out
+
+
+def saved_downloads(work):
+    """Finished downloads kept on this PC, newest first."""
+    found = []
+    for marker in work.glob("*/" + MARKER):
+        try:
+            info = json.loads(marker.read_text(encoding="utf-8"))
+            if map_folder(marker.parent) and {"region", "model", "brand", "date"} <= info.keys():
+                found.append(dict(info, folder=marker.parent))
+        except (OSError, ValueError, AttributeError):
+            log.warning("ignoring damaged %s", marker)
+    return sorted(found, key=lambda d: d["date"], reverse=True)
 
 
 def run(args, ui):
@@ -144,12 +167,26 @@ def run(args, ui):
     package = args.package
     if not package.is_file():
         raise Stop(f"package not found: {package}")
-    stick = ui.pick_drive()
-    logging.getLogger().addHandler(logging.FileHandler(stick / "gen5w-prepare.log", encoding="utf-8"))
-    log.info("drive %s", stick)
-    car = from_car_logs(stick)
-    if car:
-        log.info("read from your car's log: %s", car)
+    args.work.mkdir(parents=True, exist_ok=True)
+
+    saved = saved_downloads(args.work)
+    modes = (NOW, LATER) + ((SAVED,) if saved else ())
+    if ui.drives():
+        default = NOW
+    else:
+        print("\nNo USB drive is plugged in. You can download now and write the drive later.")
+        default = LATER
+    mode = choose("What do you want to do", modes, str(modes.index(default) + 1))
+    log.info("mode: %s", mode)
+
+    stick, car = None, {}
+    if mode != LATER:
+        stick = ui.pick_drive()
+        logging.getLogger().addHandler(logging.FileHandler(stick / "gen5w-prepare.log", encoding="utf-8"))
+        log.info("drive %s", stick)
+        car = from_car_logs(stick)
+        if car:
+            log.info("read from your car's log: %s", car)
 
     if args.nudl:
         if not args.nudl.is_file() or not is_cli(args.nudl):
@@ -160,27 +197,40 @@ def run(args, ui):
     else:
         raise Stop(f"on this system, get nudl from {RELEASES} and pass --nudl")
 
-    brand = choose("Car brand", BRANDS, settings.get("brand", "hyundai"))
-    region = car.get("region")
-    if region in REGIONS:
-        log.info("region %s (what your head unit is set to)", region)
+    if mode == SAVED:
+        labels = [f"{d['region']} {d['brand']} {d['model']}, downloaded {d['date']}" for d in saved]
+        picked = saved[labels.index(choose("Saved download", labels, "1"))]
+        out, region = picked["folder"], picked["region"]
+        log.info("checking the saved files (no internet needed)")
+        if subprocess.run([str(nudl), "verify", "-d", str(out)]).returncode != 0:
+            raise Stop("the saved download is damaged; download it again")
     else:
-        region = choose("Region your head unit is set to now (first screen of Region Kit)",
-                        REGIONS, settings.get("region"))
-    settings.update(brand=brand, region=region)
+        brand = choose("Car brand", BRANDS, settings.get("brand", "hyundai"))
+        region = car.get("region")
+        if region in REGIONS:
+            log.info("region %s (what your head unit is set to)", region)
+        else:
+            region = choose("Region your head unit is set to now (first screen of Region Kit)",
+                            REGIONS, settings.get("region"))
+        settings.update(brand=brand, region=region)
+        free = shutil.disk_usage(args.work).free >> 30
+        if free < 30:
+            log.warning("only %d GB free in %s; the download may not fit", free, args.work)
+        out = download(nudl, brand, region, car.get("car"), settings, args.work)
+        SETTINGS.write_text(json.dumps(settings), encoding="utf-8")
 
-    args.work.mkdir(parents=True, exist_ok=True)
-    free = shutil.disk_usage(args.work).free >> 30
-    if free < 30:
-        log.warning("only %d GB free in %s; the download may not fit", free, args.work)
-    out = download(nudl, brand, region, car.get("car"), settings, args.work)
-    SETTINGS.write_text(json.dumps(settings), encoding="utf-8")
-    maps = map_folder(out)
-    if not maps:
-        raise Stop(f"the download has no sw_backup.tar + navi_backup.tar1; send the file list of {out}")
-    if not ui.confirm(drive_picker.summary(stick, region)):
+    if mode == LATER:
+        log.info("maps saved in %s", out)
+        log.info("when you have the drive, run this again and choose: %s", SAVED)
+        return
+
+    text = drive_picker.summary(stick, region)
+    if car.get("region") and car["region"] != region:
+        text += (f"\n\nWarning: your head unit was set to {car['region']} but these maps are for {region}. "
+                 "Change the region in Region Kit before installing them.")
+    if not ui.confirm(text):
         raise Stop("cancelled; nothing was written to the drive")
-    prepare_usb.build(stick, package, maps)
+    prepare_usb.build(stick, package, map_folder(out))
 
 
 def main():
@@ -204,7 +254,7 @@ def main():
     except (KeyboardInterrupt, EOFError):
         log.error("cancelled")
         return 1
-    log.info("done. Safely eject the drive, then plug it into the car.")
+    log.info("done. If a USB drive was written, safely eject it before unplugging.")
     return 0
 
 

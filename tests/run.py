@@ -59,6 +59,7 @@ import shutil, sys
 a = sys.argv[1:]
 if a == ["--help"]: print("Commands: list download")
 elif a[0] == "list": print("CN7N 1.0")
+elif a[0] == "verify": sys.exit(0)
 elif a[0] == "download":
     out = a[a.index("-o") + 1]
     for n in ("sw_backup.tar", "navi_backup.tar1"): shutil.copy({str(src)!r} + "/" + n, out)
@@ -79,13 +80,22 @@ elif a[0] == "download":
         with mock.patch("builtins.input", lambda _: next(answers)):
             make_map_usb.run(args, drive_picker.ConsoleUI(drives))
 
+    # Download only, with no drive plugged in: nothing but the PC is written.
+    plugged, drives_now = drives, []
+    drives = lambda: drives_now
+    one_step(["", "", "2", "CN7N"])  # default mode (later), brand, region ME, model
+    assert len(make_map_usb.saved_downloads(tmp / "work")) == 1
+    assert not (stick2 / "NEMESIS.data").exists()
+    # Later: write the drive from the saved copy, declining once.
+    drives = plugged
     try:
-        one_step(["1", "", "", "n"])  # drive, brand, model, refuse at the confirmation
+        one_step(["3", "1", "1", "n"])  # mode, drive, saved download, refuse
         raise AssertionError("wrote without confirmation")
     except prepare_usb.Stop:
         assert not (stick2 / "NEMESIS.data").exists()
-    one_step(["1", "", "", "y"])
+    one_step(["3", "1", "1", "y"])
     assert (stick2 / "maps/MES/manifest.tsv").is_file()
+    one_step(["1", "1", "", "", "y"])  # one-shot path: mode, drive, brand, model
 
     cache = tmp / "cache"
     cache.mkdir()
