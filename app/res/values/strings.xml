@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gen5W Region Kit</string>
+    <string name="next">Next</string>
+    <string name="back">Back</string>
+    <string name="start">Apply</string>
+    <string name="close">Close</string>
+    <string name="reboot">Restart now</string>
+    <string name="check_title">1. Your head unit</string>
+    <string name="checking">Checking…</string>
+    <string name="unit_info">Software: %1$s\nRegion: %2$s\nLanguages: %3$s\nCurrent maps: %4$s\nUSB drive: %5$s\nMap sets on USB: %6$s</string>
+    <string name="none">none</string>
+    <string name="engine">Keep the engine running, the car parked and the USB drive inserted until this finishes.</string>
+    <string name="task_title">2. What do you want to do?</string>
+    <string name="task_lang">Change region and languages</string>
+    <string name="task_maps">Install maps from the USB drive</string>
+    <string name="undo_lang">Undo region and language changes</string>
+    <string name="undo_maps">Restore the previous maps</string>
+    <string name="region_title">3. Target region</string>
+    <string name="unconfirmed">%s (code not confirmed on a unit)</string>
+    <string name="lang_title">4. Languages to show (only those found in your software)</string>
+    <string name="lang_current">Language to use now</string>
+    <string name="keep">Keep the current one</string>
+    <string name="maps_title">5. Map set</string>
+    <string name="no_maps">No map set on the USB drive. Build one with prepare_usb.py.</string>
+    <string name="backup">Back up the current maps to the USB drive first (recommended)</string>
+    <string name="review_title">6. Check and confirm</string>
+    <string name="rv_region">Region: %1$s → %2$s</string>
+    <string name="rv_langs">Languages: %1$s</string>
+    <string name="rv_current">Language now: %s</string>
+    <string name="rv_maps">Maps: replace with %s. Saved destinations and navigation settings are erased.</string>
+    <string name="rv_backup">Current maps are backed up first.</string>
+    <string name="rv_nobackup">NO BACKUP. The current maps cannot be restored.</string>
+    <string name="rv_unconfirmed">This region code is not confirmed. A wrong code can disable features until you undo.</string>
+    <string name="mismatch">These maps need a region that matches %s. Choose that region too.</string>
+    <string name="pick_lang">Choose at least one language.</string>
+    <string name="pick_task">Choose at least one task.</string>
+    <string name="confirm_undo">Continue?</string>
+    <string name="working">Working. Do not switch off the car.</string>
+    <string name="done">Finished. Restart to apply.</string>
+    <string name="failed">Stopped. See the log below and in gen5w-logs on the USB drive.</string>
+</resources>

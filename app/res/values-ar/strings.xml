@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">أداة منطقة Gen5W</string>
+    <string name="next">التالي</string>
+    <string name="back">السابق</string>
+    <string name="start">تطبيق</string>
+    <string name="close">إغلاق</string>
+    <string name="reboot">إعادة التشغيل الآن</string>
+    <string name="check_title">١. وحدة الشاشة</string>
+    <string name="checking">جارٍ الفحص…</string>
+    <string name="unit_info">الإصدار: %1$s\nالمنطقة: %2$s\nاللغات: %3$s\nالخرائط الحالية: %4$s\nالفلاشة: %5$s\nالخرائط على الفلاشة: %6$s</string>
+    <string name="none">لا يوجد</string>
+    <string name="engine">أبقِ المحرك يعمل والسيارة متوقفة والفلاشة موصولة حتى تنتهي العملية.</string>
+    <string name="task_title">٢. ماذا تريد أن تفعل؟</string>
+    <string name="task_lang">تغيير المنطقة واللغات</string>
+    <string name="task_maps">تثبيت الخرائط من الفلاشة</string>
+    <string name="undo_lang">التراجع عن تغيير المنطقة واللغة</string>
+    <string name="undo_maps">استرجاع الخرائط السابقة</string>
+    <string name="region_title">٣. المنطقة المطلوبة</string>
+    <string name="unconfirmed">%s (الرمز غير مؤكد على الجهاز)</string>
+    <string name="lang_title">٤. اللغات المعروضة (الموجودة في نظامك فقط)</string>
+    <string name="lang_current">اللغة المستخدمة الآن</string>
+    <string name="keep">إبقاء الحالية</string>
+    <string name="maps_title">٥. مجموعة الخرائط</string>
+    <string name="no_maps">لا توجد خرائط على الفلاشة. جهّزها بأداة prepare_usb.py.</string>
+    <string name="backup">أخذ نسخة من الخرائط الحالية على الفلاشة أولاً (مستحسن)</string>
+    <string name="review_title">٦. راجع ثم أكّد</string>
+    <string name="rv_region">المنطقة: %1$s ← %2$s</string>
+    <string name="rv_langs">اللغات: %1$s</string>
+    <string name="rv_current">اللغة الآن: %s</string>
+    <string name="rv_maps">الخرائط: استبدالها بـ %s. ستُمسح الوجهات المحفوظة وإعدادات الملاحة.</string>
+    <string name="rv_backup">ستُحفظ نسخة من الخرائط الحالية أولاً.</string>
+    <string name="rv_nobackup">بدون نسخة احتياطية. لا يمكن استرجاع الخرائط الحالية.</string>
+    <string name="rv_unconfirmed">رمز المنطقة غير مؤكد. الرمز الخاطئ قد يعطّل بعض المزايا حتى تتراجع.</string>
+    <string name="mismatch">هذه الخرائط تحتاج منطقة تطابق %s. اختر تلك المنطقة أيضاً.</string>
+    <string name="pick_lang">اختر لغة واحدة على الأقل.</string>
+    <string name="pick_task">اختر مهمة واحدة على الأقل.</string>
+    <string name="confirm_undo">متابعة؟</string>
+    <string name="working">جارٍ العمل. لا تطفئ السيارة.</string>
+    <string name="done">انتهت العملية. أعد التشغيل للتطبيق.</string>
+    <string name="failed">توقفت العملية. راجع السجل أدناه وفي مجلد gen5w-logs على الفلاشة.</string>
+</resources>

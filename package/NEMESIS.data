@@ -1,0 +1,17 @@
+[nemesis]
+version=1.2
+id=gen5w.regionkit
+name=Gen5W Region Kit
+type=application
+package-version=0.1.0
+short-desc="Change region, languages and maps"
+detailed-desc="Wizard for region, languages and offline maps, with backup, checks and logs. Run it parked with the engine on."
+depends="!arabic.full,!arabic.ui"
+os=any
+models=any
+
+[app.0]
+kind=apk
+path=app/RegionKit.apk
+package=com.gen5w.regionkit
+component=com.gen5w.regionkit/.MainActivity

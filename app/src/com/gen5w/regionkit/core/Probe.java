@@ -1,0 +1,28 @@
+package com.gen5w.regionkit.core;
+
+import java.io.File;
+import java.util.Arrays;
+
+/** Read-only inventory of the unit, written to the log. */
+public final class Probe {
+    private static final String[] PROPS = {
+        "ro.product.model", "ro.build.product", "ro.build.display.id", "ro.build.version.release",
+        "ro.product.locale.region", "persist.sys.language_list", "persist.sys.language", "persist.sys.country",
+    };
+
+    private Probe() {}
+
+    public static void run(Env env, Log log, File usb) {
+        for (String k : PROPS) log.info("probe", k + "=" + env.prop(k));
+        log.info("probe", "nemesis " + env.run("/system/xbin/nemesis", "version").out.trim());
+        log.info("probe", "packages:\n" + env.run("/system/xbin/nemesis", "pkg-list").out.trim());
+        log.info("probe", "livepatch:\n" + env.run("/system/xbin/nemesis", "livepatch", "status").out.trim());
+        log.info("probe", env.navi + " free MB=" + env.usableSpace(env.navi) / 1048576
+                + " total MB=" + env.navi.getTotalSpace() / 1048576);
+        log.info("probe", "map codes=" + Arrays.toString(new File(env.navi, "DATA/NATION").list()));
+        log.info("probe", "map slot=" + env.run("cat", env.slotFile.getPath()).out.trim());
+        log.info("probe", "mounts:\n" + env.run("cat", "/proc/mounts").out.trim());
+        if (usb != null) log.info("probe", "USB " + usb + " free MB=" + env.usableSpace(usb) / 1048576
+                + " map sets=" + MapInstaller.packs(usb));
+    }
+}

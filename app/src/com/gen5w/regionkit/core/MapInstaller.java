@@ -1,0 +1,299 @@
+package com.gen5w.regionkit.core;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+
+/**
+ * Replaces the maps in /storage/navi. Order: check everything, back up and verify,
+ * only then delete, copy, verify, and restore the backup if anything fails.
+ */
+public final class MapInstaller {
+    private static final long MARGIN = 64L * 1024 * 1024;
+    private static final String BACKUP_DIR = "gen5w-backup";
+
+    private final Env env;
+    private final Log log;
+
+    public MapInstaller(Env env, Log log) {
+        this.env = env;
+        this.log = log;
+    }
+
+    public static class Refused extends IOException {
+        Refused(String m) { super(m); }
+    }
+
+    private File stateFile() { return new File(env.stateDir, "maps.properties"); }
+
+    public Properties state() throws IOException {
+        Properties p = new Properties();
+        if (stateFile().isFile()) {
+            FileInputStream in = new FileInputStream(stateFile());
+            try {
+                p.load(in);
+            } finally {
+                in.close();
+            }
+        }
+        return p;
+    }
+
+    private void saveState(String status, String backup, String slot) throws IOException {
+        Files2.writeText(stateFile(), "status=" + status + "\nbackup=" + backup + "\nslot=" + slot + "\n");
+    }
+
+    public void install(File usb, String code, boolean backup) throws IOException {
+        if (!code.matches("[A-Z]{3}")) throw new Refused("bad map code " + code);
+        File pack = new File(usb, "maps/" + code);
+        File src = new File(pack, "navi");
+        log.info("maps.check", "map set " + pack);
+        if (!src.isDirectory() || !new File(pack, Manifest.NAME).isFile()) {
+            throw new Refused("no map set for " + code + " on the USB drive");
+        }
+        Manifest m = Manifest.read(new File(pack, Manifest.NAME));
+        if (!m.region.equals(code)) throw new Refused("manifest is for " + m.region + ", not " + code);
+        if (!new File(src, "BIN").isDirectory() || !new File(src, "DATA/NATION/" + code).isDirectory()) {
+            throw new Refused("map set lacks BIN or DATA/NATION/" + code);
+        }
+        String region = env.prop("ro.product.locale.region");
+        if (!code.equals(Regions.mapCode(region))) {
+            throw new Refused("unit region is '" + region + "', which does not match " + code
+                    + " maps. Change the region first and restart.");
+        }
+        if (!env.navi.isDirectory()) throw new Refused(env.navi + " not found");
+        log.info("maps.check", "verifying " + m.files.size() + " files, " + mb(m.bytes()) + " MB on the USB drive");
+        int bad = m.verify(src, log, "maps.check");
+        if (bad > 0) throw new Refused(bad + " files on the USB drive are bad; rebuild the stick");
+
+        Properties prev = state();
+        boolean interrupted = "installing".equals(prev.getProperty("status"));
+        long current = Files2.bytes(env.navi);
+        long room = env.usableSpace(env.navi) + current;
+        if (room < m.bytes() + MARGIN) {
+            throw new Refused("not enough space: need " + mb(m.bytes() + MARGIN) + " MB, have " + mb(room) + " MB");
+        }
+        log.info("maps.check", "space ok: need " + mb(m.bytes()) + " MB, have " + mb(room) + " MB");
+
+        String slot = interrupted ? prev.getProperty("slot", "") : readSlot();
+        String backupPath = interrupted ? prev.getProperty("backup", "") : "";
+        if (interrupted && backupPath.length() > 0) {
+            // The stick may be mounted elsewhere this time.
+            File found = backupOnStick(usb, backupPath);
+            if (found != null) backupPath = found.getAbsolutePath();
+        }
+        if (interrupted) {
+            // What is on the unit now is half-copied; backing it up would replace a good backup with junk.
+            log.warn("maps.backup", "previous install was interrupted, keeping its backup: "
+                    + (backupPath.length() > 0 ? backupPath : "none"));
+        } else if (backup && current > 0) {
+            backupPath = backup(usb, current);
+        } else {
+            log.warn("maps.backup", backup ? "no current maps to back up" : "skipped at the user's request");
+        }
+
+        stopNavi();
+        remount(true);
+        try {
+            saveState("installing", backupPath, slot);
+            try {
+                replace(src, m, "maps.copy");
+            } catch (IOException e) {
+                log.error("maps.copy", "failed: " + e.getMessage());
+                rollback(backupPath);
+                throw e;
+            }
+            finishTree(code + "_" + stamp());
+        } finally {
+            remount(false);
+        }
+        writeSlot("0");
+        saveState("installed", backupPath, slot);
+        clearNaviData();
+        log.info("maps.done", code + " maps installed; restart the unit");
+    }
+
+    public void restore(File usb) throws IOException {
+        Properties p = state();
+        File dir = backupOnStick(usb, p.getProperty("backup", ""));
+        if (dir == null) throw new Refused("no complete map backup on this USB drive");
+        Manifest m = Manifest.read(new File(dir, Manifest.NAME));
+        log.info("maps.restore", "verifying backup " + dir);
+        if (m.verify(new File(dir, "navi"), log, "maps.restore") > 0) throw new Refused("backup is damaged");
+        long room = env.usableSpace(env.navi) + Files2.bytes(env.navi);
+        if (room < m.bytes()) throw new Refused("not enough space to restore");
+        stopNavi();
+        remount(true);
+        try {
+            saveState("installing", dir.getAbsolutePath(), p.getProperty("slot", ""));
+            replace(new File(dir, "navi"), m, "maps.restore");
+            finishTree("restored_" + stamp());
+        } finally {
+            remount(false);
+        }
+        String slot = p.getProperty("slot", "");
+        if (slot.length() > 0) writeSlot(slot);
+        saveState("restored", dir.getAbsolutePath(), slot);
+        clearNaviData();
+        log.info("maps.done", "previous maps restored; restart the unit");
+    }
+
+    /** The recorded backup if it is there (the stick may mount elsewhere now), else the newest one. */
+    private File backupOnStick(File usb, String recorded) {
+        File root = new File(usb, BACKUP_DIR);
+        if (recorded.length() > 0) {
+            File same = new File(root, new File(recorded).getName());
+            if (new File(same, "COMPLETE").isFile()) return same;
+            return null;
+        }
+        String[] names = root.list();
+        if (names == null) return null;
+        java.util.Arrays.sort(names);
+        for (int i = names.length - 1; i >= 0; i--) {
+            File d = new File(root, names[i]);
+            if (new File(d, "COMPLETE").isFile()) return d;
+        }
+        return null;
+    }
+
+    private String backup(File usb, long bytes) throws IOException {
+        if (env.usableSpace(usb) < bytes + MARGIN) {
+            throw new Refused("USB drive needs " + mb(bytes + MARGIN) + " MB free for the backup");
+        }
+        File dir = new File(usb, BACKUP_DIR + "/" + stamp());
+        File dst = new File(dir, "navi");
+        log.info("maps.backup", "copying " + mb(bytes) + " MB to " + dir);
+        Manifest m = Manifest.empty("backup");
+        for (String rel : Manifest.ignored(Files2.list(env.navi))) {
+            if (rel.startsWith("lost+found/")) continue;
+            File f = new File(env.navi, rel);
+            m.put(rel, Files2.copy(f, new File(dst, rel)), f.length());
+        }
+        if (m.files.isEmpty()) return "";
+        m.write(new File(dir, Manifest.NAME));
+        if (m.verify(dst, log, "maps.backup") > 0) throw new Refused("backup did not verify; nothing was changed");
+        Files2.writeText(new File(dir, "COMPLETE"), "ok\n");
+        log.info("maps.backup", "verified");
+        return dir.getAbsolutePath();
+    }
+
+    private void replace(File src, Manifest m, String step) throws IOException {
+        log.info(step, "removing current files from " + env.navi);
+        Files2.clear(env.navi);
+        int done = 0, last = 0;
+        long total = Math.max(1, m.bytes()), seen = 0;
+        for (Map.Entry<String, Manifest.Entry> e : m.files.entrySet()) {
+            Files2.copy(new File(src, e.getKey()), new File(env.navi, e.getKey()));
+            done++;
+            seen += e.getValue().size;
+            int pct = (int) (seen * 100 / total);
+            if (pct >= last + 5) {
+                last = pct - pct % 5;
+                log.info(step, "copied " + done + "/" + m.files.size() + " files (" + pct + "%)");
+            }
+        }
+        int bad = m.verify(env.navi, log, step);
+        if (bad > 0) throw new IOException(bad + " files did not verify after copying");
+        log.info(step, "all " + m.files.size() + " files verified");
+    }
+
+    private void rollback(String backupPath) throws IOException {
+        if (backupPath.length() == 0) {
+            log.error("maps.rollback", "no backup, maps are incomplete. Run the install again.");
+            return;
+        }
+        File dir = new File(backupPath);
+        try {
+            replace(new File(dir, "navi"), Manifest.read(new File(dir, Manifest.NAME)), "maps.rollback");
+            finishTree("restored_" + stamp());
+            saveState("restored", backupPath, state().getProperty("slot", ""));
+            log.info("maps.rollback", "previous maps are back");
+        } catch (IOException e) {
+            log.error("maps.rollback", "failed: " + e.getMessage() + ". Keep the USB drive and use Restore.");
+        }
+    }
+
+    private void finishTree(String id) throws IOException {
+        Files2.writeText(new File(env.navi, "MAP_INSTALL_COMPLETE"), id + "\n");
+        Files2.writeText(new File(env.navi, "ME_INSTALLED_ID"), id + "\n");
+        check("maps.finish", env.run("chmod", "-R", "777", env.navi.getPath()));
+        // The navigation app also looks for <navi>/navi.
+        env.run("ln", "-s", env.navi.getPath(), new File(env.navi, "navi").getPath());
+        env.run("sync");
+    }
+
+    private void stopNavi() {
+        log.info("maps.stop", "stopping navigation");
+        env.run("am", "force-stop", "com.mnsoft.navi");
+        env.run("am", "force-stop", "com.hkmc.navitest");
+        env.run("am", "force-stop", "com.mnsoft.navipopupservice");
+    }
+
+    private void clearNaviData() {
+        check("maps.finish", env.run("pm", "clear", "com.mnsoft.navi"));
+        check("maps.finish", env.run("pm", "clear", "com.mnsoft.navipopupservice"));
+    }
+
+    private void remount(boolean rw) throws IOException {
+        String mode = rw ? "rw" : "ro";
+        Env.Result r = env.run("mount", "-o", "remount," + mode, env.navi.getPath());
+        if (r.code != 0) r = env.run("mount", "-o", mode + ",remount", env.navi.getPath());
+        log.info("maps.mount", env.navi + " remount " + mode + " rc=" + r.code + " " + r.out.trim());
+        if (rw) {
+            File probe = new File(env.navi, ".rwtest");
+            try {
+                Files2.writeText(probe, "x");
+            } catch (IOException e) {
+                throw new Refused("cannot write to " + env.navi + ": " + e.getMessage());
+            }
+            probe.delete();
+        }
+    }
+
+    private String readSlot() {
+        try {
+            return env.slotFile.isFile() ? Files2.readText(env.slotFile) : "";
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    private void writeSlot(String slot) throws IOException {
+        if (!env.slotFile.getParentFile().isDirectory()) return;
+        String old = readSlot();
+        if (slot.equals(old)) return;
+        Files2.writeText(env.slotFile, slot);
+        env.run("chmod", "666", env.slotFile.getPath());
+        log.info("maps.slot", "map slot changed from '" + old + "' to '" + slot + "'");
+    }
+
+    private void check(String step, Env.Result r) {
+        if (r.code != 0) log.warn(step, "command failed rc=" + r.code + " " + r.out.trim());
+    }
+
+    private static String stamp() {
+        return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+    }
+
+    private static long mb(long b) { return b / (1024 * 1024); }
+
+    /** Map codes with a map set on the stick. */
+    public static List<String> packs(File usb) {
+        List<String> out = new ArrayList<String>();
+        String[] names = new File(usb, "maps").list();
+        if (names != null) {
+            for (String n : names) {
+                if (new File(usb, "maps/" + n + "/" + Manifest.NAME).isFile()) out.add(n);
+            }
+        }
+        java.util.Collections.sort(out);
+        return out;
+    }
+}
