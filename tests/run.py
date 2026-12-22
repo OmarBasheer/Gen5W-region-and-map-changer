@@ -66,8 +66,12 @@ elif a[0] == "download":
     fake.chmod(0o755)
     stick2 = tmp / "stick2"
     stick2.mkdir()
+    (stick2 / "gen5w-logs").mkdir()
+    (stick2 / "gen5w-logs/a.log").write_text("x ro.build.product=CN7N.USA.0000\nx ro.product.locale.region=ME\n")
+    assert make_map_usb.from_car_logs(stick2) == {"region": "ME", "car": "CN7N"}
     make_map_usb.SETTINGS = tmp / "settings.json"
-    answers = iter(["", "ME", "CN7N", str(stick2)])
+    answers = iter(["", ""])  # brand, model: all else is detected
+    make_map_usb.usb_drives = lambda: [str(stick2)]
     with mock.patch("builtins.input", lambda _: next(answers)):
         make_map_usb.run(argparse.Namespace(nudl=fake.parent, work=tmp / "work", package=package))
     assert (stick2 / "maps/MES/manifest.tsv").is_file()
