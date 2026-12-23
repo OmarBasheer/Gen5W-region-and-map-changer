@@ -53,5 +53,5 @@ jobs:
             gh release upload "$version" dist/Gen5W-Map-App.exe --clobber
           else
             gh release create "$version" dist/Gen5W-Map-App.exe --title "$version" --target "$GITHUB_SHA" \
-              --notes "Windows app. The car app is built in. Not yet tried on a real map install."
+              --notes "**Still being tested. Do not use this on your car yet.** Map installation has never run on real hardware."
           fi

@@ -1,5 +1,10 @@
 # Gen5W region & map changer
 
+> [!WARNING]
+> **Still being tested. Do not use this on your car yet.** Map installation has never run on real hardware, and a
+> failure could leave your head unit's navigation or other features unusable. The code and releases are public for
+> development only.
+
 A NEMESIS package ("Gen5W Region Kit") for Hyundai/Kia/Genesis Gen5W (S5W_M, Android) head units. It changes the
 system region and language list, and installs another region's offline maps. A PC tool downloads the maps and
 prepares the USB drive.
@@ -79,3 +84,7 @@ released package before installing it.
 
 Ideas for the map steps come from abdullahO2/Gen5W-Map-Converter and for region and language from
 abdullahO2/Gen5W_AR; the code here is new.
+
+## License
+[MIT](LICENSE). nudl (GPL-3.0) is not included; the PC tools download it from its author. NEMESIS is a separate
+project with its own license.
