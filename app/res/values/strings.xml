@@ -23,7 +23,7 @@
     <string name="keep">Keep the current one</string>
     <string name="maps_title">5. Map set</string>
     <string name="no_maps">No map set on the USB drive. Build one with prepare_usb.py.</string>
-    <string name="backup">Back up the current maps to the USB drive first (recommended)</string>
+    <string name="backup">Back up the current maps to the USB drive first (always on)</string>
     <string name="review_title">6. Check and confirm</string>
     <string name="rv_region">Region: %1$s → %2$s</string>
     <string name="rv_langs">Languages: %1$s</string>

@@ -23,7 +23,7 @@
     <string name="keep">إبقاء الحالية</string>
     <string name="maps_title">٥. مجموعة الخرائط</string>
     <string name="no_maps">لا توجد خرائط على الفلاشة. جهّزها بأداة prepare_usb.py.</string>
-    <string name="backup">أخذ نسخة من الخرائط الحالية على الفلاشة أولاً (مستحسن)</string>
+    <string name="backup">أخذ نسخة من الخرائط الحالية على الفلاشة أولاً</string>
     <string name="review_title">٦. راجع ثم أكّد</string>
     <string name="rv_region">المنطقة: %1$s ← %2$s</string>
     <string name="rv_langs">اللغات: %1$s</string>

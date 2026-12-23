@@ -206,7 +206,8 @@ public class MainActivity extends Activity {
      * choice from it, so that one Apply does the lot. Anything unclear goes to the step by step wizard.
      */
     private boolean quickPlan() {
-        if (usb == null || support == Car.Support.BLOCKED) return false;
+        if (usb == null) return false;
+        if (support == Car.Support.BLOCKED && !new MapInstaller(env, log).interrupted()) return false;
         List<String> packs = MapInstaller.packs(usb);
         if (packs.size() != 1) return false;
         String pack = packs.get(0);
@@ -340,13 +341,11 @@ public class MainActivity extends Activity {
         final RadioGroup g = group();
         String wanted = Regions.mapCode(doLang ? newRegion : region);
         for (String p : packs) radio(g, p, p, p.equals(mapCode.length() > 0 ? mapCode : wanted));
-        final boolean mustBackUp = support != Car.Support.VERIFIED;
-        final CheckBox b = check(getString(R.string.backup), backup || mustBackUp);
-        b.setEnabled(!mustBackUp);
+        // Map installation is unproven, so there is no way to switch the backup off.
+        check(getString(R.string.backup), true).setEnabled(false);
         button(R.string.next, new Runnable() {
             public void run() {
                 mapCode = picked(g);
-                backup = b.isChecked();
                 if (mapCode.length() == 0) return;
                 if (!mapCode.equals(Regions.mapCode(doLang ? newRegion : region))) {
                     alert(getString(R.string.mismatch, mapCode));

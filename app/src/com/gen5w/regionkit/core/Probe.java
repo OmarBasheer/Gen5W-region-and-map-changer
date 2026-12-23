@@ -21,6 +21,8 @@ public final class Probe {
         log.info("probe", env.navi + " free MB=" + env.usableSpace(env.navi) / 1048576
                 + " total MB=" + env.navi.getTotalSpace() / 1048576);
         log.info("probe", "car code=" + Car.codes(env));
+        log.info("probe", "active maps=" + Car.activeMaps(env) + " " + env.navi2 + " free MB="
+                + env.navi2.getFreeSpace() / 1048576 + " total MB=" + env.navi2.getTotalSpace() / 1048576);
         log.info("probe", "onebin=" + names(env.onebin));
         for (File navi : new File[] {env.navi, env.navi2}) {
             log.info("probe", navi + "=" + names(navi) + " DATA/NATION=" + names(new File(navi, "DATA/NATION")));

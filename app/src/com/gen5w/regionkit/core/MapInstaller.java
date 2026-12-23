@@ -82,6 +82,10 @@ public final class MapInstaller {
                     + " maps. Change the region first and restart.");
         }
         if (!env.navi.isDirectory()) throw new Refused(env.navi + " not found");
+        File inUse = Car.activeMaps(env);
+        if (!interrupted() && (inUse == null || !inUse.isDirectory())) {
+            throw new Refused("cannot tell which maps are in use: map slot is '" + readSlot() + "'");
+        }
         checkCar(m, unknownCarAccepted);
         log.info("maps.check", "verifying " + m.files.size() + " files, " + mb(m.bytes()) + " MB on the USB drive");
         int bad = m.verify(src, log, "maps.check");
@@ -89,8 +93,10 @@ public final class MapInstaller {
 
         Properties prev = state();
         boolean interrupted = "installing".equals(prev.getProperty("status"));
-        long current = Files2.bytes(env.navi);
-        long room = env.usableSpace(env.navi) + current;
+        // Only /storage/navi is ever written. The active maps may be on the other partition.
+        File active = interrupted ? slotDir(prev.getProperty("slot", "")) : Car.activeMaps(env);
+        boolean otherSlot = !active.equals(env.navi);
+        long room = env.usableSpace(env.navi) + Files2.bytes(env.navi);
         if (room < m.bytes() + MARGIN) {
             throw new Refused("not enough space: need " + mb(m.bytes() + MARGIN) + " MB, have " + mb(room) + " MB");
         }
@@ -99,16 +105,21 @@ public final class MapInstaller {
         String slot = interrupted ? prev.getProperty("slot", "") : readSlot();
         String backupPath = interrupted ? prev.getProperty("backup", "") : "";
         if (interrupted && backupPath.length() > 0) {
-            // The stick may be mounted elsewhere this time.
+            // The stick may be mounted elsewhere this time. Without the backup there is no way back.
             File found = backupOnStick(usb, backupPath);
-            if (found != null) backupPath = found.getAbsolutePath();
+            if (found == null) {
+                throw new Refused("the last install was interrupted and its backup is not on this drive; "
+                        + "plug in the drive that holds " + new File(backupPath).getName());
+            }
+            backupPath = found.getAbsolutePath();
         }
         if (interrupted) {
             // What is on the unit now is half-copied; backing it up would replace a good backup with junk.
             log.warn("maps.backup", "previous install was interrupted, keeping its backup: "
                     + (backupPath.length() > 0 ? backupPath : "none"));
-        } else if (backup && current > 0) {
-            backupPath = backup(usb, current);
+        } else if (backup && Files2.bytes(active) > 0) {
+            log.info("maps.backup", "active maps are in " + active);
+            backupPath = backup(usb, active);
         } else {
             log.warn("maps.backup", backup ? "no current maps to back up" : "skipped at the user's request");
         }
@@ -119,12 +130,16 @@ public final class MapInstaller {
             saveState("installing", backupPath, slot);
             try {
                 replace(src, m, "maps.copy");
+                finishTree(code + "_" + stamp());
             } catch (IOException e) {
                 log.error("maps.copy", "failed: " + e.getMessage());
-                rollback(backupPath);
+                recover(backupPath, otherSlot, slot);
+                throw e;
+            } catch (RuntimeException e) {
+                log.error("maps.copy", "failed: " + e);
+                recover(backupPath, otherSlot, slot);
                 throw e;
             }
-            finishTree(code + "_" + stamp());
         } finally {
             remount(false);
         }
@@ -137,7 +152,7 @@ public final class MapInstaller {
     private void checkCar(Manifest m, boolean unknownCarAccepted) throws Refused {
         // A half-finished install has no NATION folder left to recognise.
         if (!interrupted() && !Car.knownMapLayout(env)) {
-            throw new Refused("unknown map layout: " + env.navi + "/DATA/NATION is missing or empty");
+            throw new Refused("unknown map layout: the active maps have no DATA/NATION");
         }
         if (!env.run("pm", "path", Car.NAVI_APP).out.startsWith("package:")) {
             throw new Refused("navigation app " + Car.NAVI_APP + " is not installed");
@@ -158,24 +173,46 @@ public final class MapInstaller {
         File dir = backupOnStick(usb, p.getProperty("backup", ""));
         if (dir == null) throw new Refused("no complete map backup on this USB drive");
         Manifest m = Manifest.read(new File(dir, Manifest.NAME));
+        if (Car.match(Car.codes(env), m.cars) == Car.Match.NO) {
+            throw new Refused("this backup is from another car " + m.cars);
+        }
         log.info("maps.restore", "verifying backup " + dir);
         if (m.verify(new File(dir, "navi"), log, "maps.restore") > 0) throw new Refused("backup is damaged");
-        long room = env.usableSpace(env.navi) + Files2.bytes(env.navi);
-        if (room < m.bytes()) throw new Refused("not enough space to restore");
-        stopNavi();
-        remount(true);
-        try {
-            saveState("installing", dir.getAbsolutePath(), p.getProperty("slot", ""));
-            replace(new File(dir, "navi"), m, "maps.restore");
-            finishTree("restored_" + stamp());
-        } finally {
-            remount(false);
-        }
         String slot = p.getProperty("slot", "");
-        if (slot.length() > 0) writeSlot(slot);
+        // If the maps came from the other partition and are still there, switching back is enough.
+        boolean stillThere = "1".equals(slot) && env.navi2.isDirectory()
+                && m.verify(env.navi2, log, "maps.restore") == 0;
+        stopNavi();
+        if (!stillThere) {
+            long room = env.usableSpace(env.navi) + Files2.bytes(env.navi);
+            if (room < m.bytes()) throw new Refused("not enough space to restore");
+            remount(true);
+            try {
+                saveState("installing", dir.getAbsolutePath(), slot);
+                replace(new File(dir, "navi"), m, "maps.restore");
+                finishTree("restored_" + stamp());
+            } finally {
+                remount(false);
+            }
+        }
+        writeSlot(stillThere ? "1" : "0");
         saveState("restored", dir.getAbsolutePath(), slot);
         clearNaviData();
+        warnRegion(m);
         log.info("maps.done", "previous maps restored; restart the unit");
+    }
+
+    private void warnRegion(Manifest backup) {
+        String code = Regions.mapCode(env.prop("ro.product.locale.region"));
+        for (String rel : backup.files.keySet()) {
+            if (rel.startsWith("DATA/NATION/" + code + "/")) return;
+        }
+        log.warn("maps.restore", "these maps do not match the current region; also use "
+                + "\"Undo region and language changes\"");
+    }
+
+    private File slotDir(String slot) {
+        return "1".equals(slot) ? env.navi2 : env.navi;
     }
 
     /** The recorded backup if it is there (the stick may mount elsewhere now), else the newest one. */
@@ -196,7 +233,8 @@ public final class MapInstaller {
         return null;
     }
 
-    private String backup(File usb, long bytes) throws IOException {
+    private String backup(File usb, File maps) throws IOException {
+        long bytes = Files2.bytes(maps);
         if (env.usableSpace(usb) < bytes + MARGIN) {
             throw new Refused("USB drive needs " + mb(bytes + MARGIN) + " MB free for the backup");
         }
@@ -204,9 +242,10 @@ public final class MapInstaller {
         File dst = new File(dir, "navi");
         log.info("maps.backup", "copying " + mb(bytes) + " MB to " + dir);
         Manifest m = Manifest.empty("backup");
-        for (String rel : Manifest.ignored(Files2.list(env.navi))) {
+        m.cars.addAll(Car.codes(env));
+        for (String rel : Manifest.ignored(Files2.list(maps))) {
             if (rel.startsWith("lost+found/")) continue;
-            File f = new File(env.navi, rel);
+            File f = new File(maps, rel);
             m.put(rel, Files2.copy(f, new File(dst, rel)), f.length());
         }
         if (m.files.isEmpty()) return "";
@@ -235,6 +274,15 @@ public final class MapInstaller {
         int bad = m.verify(env.navi, log, step);
         if (bad > 0) throw new IOException(bad + " files did not verify after copying");
         log.info(step, "all " + m.files.size() + " files verified");
+    }
+
+    private void recover(String backupPath, boolean otherSlot, String slot) throws IOException {
+        if (otherSlot) {
+            log.warn("maps.rollback", "the maps in use are on the other partition and were not touched");
+            saveState("restored", backupPath, slot);
+        } else {
+            rollback(backupPath);
+        }
     }
 
     private void rollback(String backupPath) throws IOException {

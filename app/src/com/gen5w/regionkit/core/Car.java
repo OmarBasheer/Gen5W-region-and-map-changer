@@ -1,6 +1,7 @@
 package com.gen5w.regionkit.core;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,9 +40,26 @@ public final class Car {
         if (c.length() > 0 && !out.contains(c)) out.add(c);
     }
 
-    /** True if /storage/navi has the folder layout the map installer knows. */
+    /**
+     * The partition the unit takes its maps from: map_index.cfg "0" (or none) is /storage/navi and "1" is
+     * /storage/navi2. Null for any other value, so that nothing is guessed.
+     */
+    public static File activeMaps(Env env) {
+        String slot = "";
+        try {
+            if (env.slotFile.isFile()) slot = Files2.readText(env.slotFile);
+        } catch (IOException e) {
+            // The app may not be allowed to read it; the root side can, and checks again.
+        }
+        if (slot.length() == 0 || slot.equals("0")) return env.navi;
+        return slot.equals("1") ? env.navi2 : null;
+    }
+
+    /** True if the active maps have the folder layout the map installer knows. */
     public static boolean knownMapLayout(Env env) {
-        String[] nations = new File(env.navi, "DATA/NATION").list();
+        File maps = activeMaps(env);
+        if (maps == null) return false;
+        String[] nations = new File(maps, "DATA/NATION").list();
         return nations != null && nations.length > 0;
     }
 

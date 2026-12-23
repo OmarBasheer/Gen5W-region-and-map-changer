@@ -2,6 +2,9 @@ package com.gen5w.regionkit.core;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 
 /**
  * Root side of the wizard, started with app_process through "nemesis root".
@@ -13,6 +16,31 @@ public final class Cli {
 
     public static void main(String[] args) {
         System.exit(run(new Env(), args));
+    }
+
+    private static FileLock held;
+
+    /** One map job at a time. The lock is dropped by run(), or by the system if the process dies. */
+    private static boolean lock(Env env) throws IOException {
+        if (!env.stateDir.isDirectory() && !env.stateDir.mkdirs()) throw new IOException("cannot create state folder");
+        RandomAccessFile file = new RandomAccessFile(new File(env.stateDir, "maps.lock"), "rw");
+        try {
+            held = file.getChannel().tryLock();
+        } catch (OverlappingFileLockException e) {
+            held = null;
+        }
+        if (held == null) file.close();
+        return held != null;
+    }
+
+    private static void unlock() {
+        if (held == null) return;
+        try {
+            held.channel().close();
+        } catch (IOException e) {
+            // Closing drops the lock; the process is about to end either way.
+        }
+        held = null;
     }
 
     public static int run(Env env, String[] args) {
@@ -28,6 +56,8 @@ public final class Cli {
         try {
             if (cmd.equals("probe")) {
                 Probe.run(env, log, usb);
+            } else if (cmd.startsWith("maps-") && !lock(env)) {
+                throw new MapInstaller.Refused("another map job is already running");
             } else if (cmd.equals("maps-install") && (args.length == 5 || args.length == 6) && usb != null) {
                 new MapInstaller(env, log).install(usb, args[3], !args[4].equals("no-backup"),
                         args.length == 6 && args[5].equals("unknown-ok"));
@@ -52,6 +82,8 @@ public final class Cli {
         } catch (RuntimeException e) {
             log.error("end", "failed: " + e);
             return 1;
+        } finally {
+            unlock();
         }
     }
 }

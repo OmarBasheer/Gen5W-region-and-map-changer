@@ -8,7 +8,7 @@ prepares the USB drive.
 | What | Status |
 |---|---|
 | Region change | Worked on one real unit (CN7N, US firmware) with version 0.1.3 |
-| Version 0.3.0 (current car app) | Tested against a simulated unit only |
+| Version 0.3.1 (current car app) | Tested against a simulated unit only |
 | **Map installation** | **Never run on real hardware** |
 | Cars other than CN7N | Never run |
 | Windows app | Self-test on a build server; not yet used on a real PC |
@@ -35,7 +35,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.3.0.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.3.1.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.
@@ -43,6 +43,13 @@ Unzip `releases/gen5w-usb-0.3.0.zip` to the root of an empty USB drive, then fol
 
 The PC tools fetch [nudl](https://github.com/chenxiaolong/nudl) 1.4.0 (GPL-3.0, not included) and run it only if its
 SHA-256 matches. Downloads and `gen5w-maps.log` are in `gen5w-maps` in your user folder.
+
+## Map safety
+- The installer reads which partition is in use (`/oem_data/map_index.cfg`: 0 = `/storage/navi`, 1 = `/storage/navi2`)
+  and backs up those maps to `gen5w-backup/` on the USB drive, verified before anything changes. Any other value is
+  refused. Keep that drive.
+- Only `/storage/navi` is ever written. That 1 means `/storage/navi2` is an assumption; it has not been seen on a unit.
+- A failed copy puts the old maps back. After a power cut, plug in the same drive and run the install again.
 
 ## Undo and recovery
 - In Region Kit: "Undo region and language changes" or "Restore the previous maps".

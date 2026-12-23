@@ -70,6 +70,11 @@ public final class Manifest {
 
     public void write(File f) throws IOException {
         StringBuilder b = new StringBuilder("# region=" + region + "\n");
+        if (!cars.isEmpty()) {
+            b.append("# cars=");
+            for (int i = 0; i < cars.size(); i++) b.append(i > 0 ? "," : "").append(cars.get(i));
+            b.append('\n');
+        }
         for (Map.Entry<String, Entry> e : files.entrySet()) {
             b.append(e.getValue().md5).append('\t').append(e.getValue().size)
                     .append('\t').append(e.getKey()).append('\n');

@@ -23,11 +23,12 @@ public class CoreTest {
             this.root = root;
             navi = new File(root, "storage/navi");
             slotFile = new File(root, "oem_data/map_index.cfg");
+            navi2 = new File(root, "storage/navi2");
             stateDir = new File(root, "state");
             logDir = new File(root, "logs");
             Files2.writeText(new File(navi, "DATA/NATION/KOR/old.db"), "korea maps");
             Files2.writeText(new File(navi, "BIN/old.bin"), "old");
-            Files2.writeText(slotFile, "1");
+            Files2.writeText(slotFile, "0");
         }
 
         @Override public Result run(String... c) {
@@ -68,6 +69,14 @@ public class CoreTest {
 
     static String read(File f) throws IOException { return f.isFile() ? Files2.readText(f) : "<missing>"; }
 
+    static Unit secondSlot() throws IOException {
+        Unit u = new Unit(temp());
+        Files2.writeText(new File(u.navi2, "DATA/NATION/KOR/active.db"), "active maps");
+        Files2.writeText(new File(u.navi2, "BIN/active.bin"), "active");
+        Files2.writeText(u.slotFile, "1");
+        return u;
+    }
+
     public static void main(String[] args) throws Exception {
         File template = new File(args[0]);
 
@@ -79,12 +88,12 @@ public class CoreTest {
         check(read(new File(u.navi, "DATA/NATION/MES/new.db")).equals("middle east maps"), "new maps present");
         check(!new File(u.navi, "DATA/NATION/KOR").exists(), "old maps removed");
         check(new File(u.navi, "MAP_INSTALL_COMPLETE").isFile(), "marker written");
-        check(read(u.slotFile).equals("0"), "slot switched");
+        check(read(u.slotFile).equals("0"), "slot stays 0");
         check(u.commands.contains("pm clear com.mnsoft.navi"), "navigation data cleared");
         check(new File(usb, "gen5w-logs/t1.log").isFile(), "log on USB");
         check(cli(u, usb, "maps-restore") == 0, "restore succeeds");
         check(read(new File(u.navi, "DATA/NATION/KOR/old.db")).equals("korea maps"), "old maps back");
-        check(read(u.slotFile).equals("1"), "slot back");
+        check(read(u.slotFile).equals("0"), "slot after restore");
 
         // Every refusal must leave the unit untouched.
         u = new Unit(temp());
@@ -120,7 +129,7 @@ public class CoreTest {
         };
         check(cli(f, source, "maps-install", "MES", "backup") == 1, "bad copy fails");
         check(read(new File(f.navi, "DATA/NATION/KOR/old.db")).equals("korea maps"), "rolled back");
-        check(read(f.slotFile).equals("1"), "slot unchanged after rollback");
+        check(read(f.slotFile).equals("0"), "slot unchanged after rollback");
 
         // After a power cut the good backup is kept, not replaced by the half-copied maps.
         Unit p = new Unit(temp());
@@ -171,6 +180,34 @@ public class CoreTest {
         check(new File(w.navi, "BIN/old.bin").isFile(), "guards leave maps alone");
         Files2.writeText(new File(w.stateDir, "maps.properties"), "status=installing\n");
         check(cli(w, cars, "maps-install", "MES", "backup", "unknown-ok") == 0, "interrupted install resumes");
+
+        // Unit running from the second partition: its maps are the ones backed up, and it is never written.
+        File two = temp();
+        copyTree(template, two);
+        Unit b = secondSlot();
+        check(cli(b, two, "maps-install", "MES", "backup") == 0, "install from slot 1");
+        String saved = new File(two, "gen5w-backup").list()[0];
+        check(read(new File(two, "gen5w-backup/" + saved + "/navi/DATA/NATION/KOR/active.db")).equals("active maps"),
+                "active maps backed up");
+        check(read(new File(b.navi2, "DATA/NATION/KOR/active.db")).equals("active maps"), "slot 2 untouched");
+        check(read(b.slotFile).equals("0"), "switched to new maps");
+        b.commands.clear();
+        check(cli(b, two, "maps-restore") == 0, "restore to slot 1");
+        check(read(b.slotFile).equals("1"), "back on slot 1");
+        check(!b.commands.toString().contains("remount"), "switching back copies nothing");
+        Files2.writeText(b.slotFile, "7");
+        check(cli(b, two, "maps-install", "MES", "backup") == 3, "unknown slot refused");
+
+        // A backup from another car is never restored.
+        Unit other = new Unit(temp());
+        other.product = "NEEV.USA";
+        check(cli(other, two, "maps-restore") == 3, "other car's backup refused");
+
+        // After an interrupted install, a drive without that backup is refused.
+        Unit cut = new Unit(temp());
+        Files2.writeText(new File(cut.stateDir, "maps.properties"),
+                "status=installing\nbackup=/gone/gen5w-backup/19990101-000000\nslot=0\n");
+        check(cli(cut, two, "maps-install", "MES", "backup") == 3, "missing backup refused");
 
         // Locale package.
         String d = LocalePackage.descriptor("ME", Arrays.asList("ko_KR", "ar_EG", "ko_KR"), new Date(0));
