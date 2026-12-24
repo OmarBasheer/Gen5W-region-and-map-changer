@@ -198,6 +198,38 @@ public class CoreTest {
         Files2.writeText(b.slotFile, "7");
         check(cli(b, two, "maps-install", "MES", "backup") == 3, "unknown slot refused");
 
+        // CN7NPE: maps one folder down in the second slot, first slot empty but for a link to itself.
+        File peUsb = temp();
+        copyTree(template, peUsb);
+        File peManifest = new File(peUsb, "maps/MES/manifest.tsv");
+        Files2.writeText(peManifest, read(peManifest).replace("# cars=CN7N", "# cars=CN7NPE") + "\n");
+        Unit pe = new Unit(temp());
+        pe.targetDir = "/system/onebin/cn7npe_kr";
+        pe.product = "CN7NPE.KOR.0000.V039.001.260902";
+        Files2.clear(pe.navi);
+        java.nio.file.Files.createSymbolicLink(new File(pe.navi, "navi").toPath(), pe.navi.toPath());
+        check(!Car.knownMapLayout(pe), "empty slot has no maps");
+        Files2.writeText(new File(pe.navi2, "navi/DATA/NATION/KOR/active.db"), "active maps");
+        Files2.writeText(new File(pe.navi2, "navi/BIN/active.bin"), "active");
+        Files2.writeText(new File(pe.navi2, "BIN.md5"), "sums");
+        Files2.writeText(pe.slotFile, "1");
+        check(Arrays.toString(Car.mapCodes(pe)).equals("[KOR]"), "maps found one folder down");
+        check(Car.support(pe, true) == Car.Support.UNTESTED, "PE is untested, not blocked");
+        check(cli(pe, peUsb, "probe") == 0, "probe runs on PE");
+        check(cli(pe, peUsb, "maps-install", "MES", "backup") == 0, "PE install");
+        check(read(new File(pe.navi, "DATA/NATION/MES/new.db")).equals("middle east maps"), "PE new maps in slot 0");
+        check(read(new File(pe.navi2, "navi/DATA/NATION/KOR/active.db")).equals("active maps"), "PE old maps untouched");
+        check(read(pe.slotFile).equals("0"), "PE switched to new maps");
+        check(cli(pe, peUsb, "maps-restore") == 0, "PE restore");
+        check(read(pe.slotFile).equals("1"), "PE back on its own maps");
+        // Same restore when the old slot is gone: the nested folder comes back as a real folder.
+        Files2.clear(pe.navi2);
+        pe.commands.clear();
+        check(cli(pe, peUsb, "maps-restore") == 0, "PE restore from the drive");
+        check(Arrays.toString(Car.mapCodes(pe)).equals("[KOR]"), "PE restored maps are found");
+        check(!pe.commands.toString().contains("ln, -s") && !pe.commands.toString().contains("ln -s"),
+                "no link over a real folder");
+
         // A backup from another car is never restored.
         Unit other = new Unit(temp());
         other.product = "NEEV.USA";

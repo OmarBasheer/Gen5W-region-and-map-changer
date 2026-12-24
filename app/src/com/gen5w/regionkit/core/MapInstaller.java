@@ -205,7 +205,7 @@ public final class MapInstaller {
     private void warnRegion(Manifest backup) {
         String code = Regions.mapCode(env.prop("ro.product.locale.region"));
         for (String rel : backup.files.keySet()) {
-            if (rel.startsWith("DATA/NATION/" + code + "/")) return;
+            if (rel.startsWith("DATA/NATION/" + code + "/") || rel.startsWith("navi/DATA/NATION/" + code + "/")) return;
         }
         log.warn("maps.restore", "these maps do not match the current region; also use "
                 + "\"Undo region and language changes\"");
@@ -305,8 +305,9 @@ public final class MapInstaller {
         Files2.writeText(new File(env.navi, "MAP_INSTALL_COMPLETE"), id + "\n");
         Files2.writeText(new File(env.navi, "ME_INSTALLED_ID"), id + "\n");
         check("maps.finish", env.run("chmod", "-R", "777", env.navi.getPath()));
-        // The navigation app also looks for <navi>/navi.
-        env.run("ln", "-s", env.navi.getPath(), new File(env.navi, "navi").getPath());
+        // The navigation app also looks for <navi>/navi. Restored maps can have that as a real folder.
+        File inner = new File(env.navi, "navi");
+        if (!inner.exists()) env.run("ln", "-s", env.navi.getPath(), inner.getPath());
         env.run("sync");
     }
 
@@ -326,6 +327,15 @@ public final class MapInstaller {
         String mode = rw ? "rw" : "ro";
         Env.Result r = env.run("mount", "-o", "remount," + mode, env.navi.getPath());
         if (r.code != 0) r = env.run("mount", "-o", mode + ",remount", env.navi.getPath());
+        if (r.code != 0) {
+            // Some mount tools only remount when given the device as well.
+            for (String line : env.run("cat", "/proc/mounts").out.split("\n")) {
+                String[] f = line.split(" ");
+                if (f.length > 1 && f[1].equals(env.navi.getPath())) {
+                    r = env.run("mount", "-o", "remount," + mode, f[0], f[1]);
+                }
+            }
+        }
         log.info("maps.mount", env.navi + " remount " + mode + " rc=" + r.code + " " + r.out.trim());
         if (rw) {
             File probe = new File(env.navi, ".rwtest");

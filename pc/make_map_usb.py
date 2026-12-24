@@ -9,6 +9,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
+import threading
 import time
 import urllib.request
 import zipfile
@@ -154,6 +157,72 @@ def ask_region(logged, remembered):
     return region
 
 
+def package_files(nudl, brand, region, row, **popen):
+    """The file names in one model's update. nudl prints them before it downloads, so stop it there."""
+    names = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        process = subprocess.Popen(
+            [str(nudl), "download", "-b", brand, "-r", region, "-m", row["model"], "-v", row["version"], "-o", tmp],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, errors="replace", **popen)
+        timer = threading.Timer(60, process.kill)
+        timer.start()
+        try:
+            for line in process.stdout:
+                name = re.fullmatch(r"  (\S+)\s*", line)
+                if name:
+                    names.append(name.group(1))
+                if any(n.startswith(("navi_backup.tar", "G5W_NAVI_ALL_")) for n in names) and (
+                        any(n.startswith(("sw_backup.tar", "G5W_NAVI_APP_")) for n in names)):
+                    break
+        finally:
+            timer.cancel()
+            process.kill()
+            process.wait()
+            process.stdout.close()
+    return names
+
+
+def map_source(nudl, brand, region, model, rows, **popen):
+    """Which model to download for this car's maps, and the map version they must have (None: do not check).
+
+    Newer cars (CN7 PE and others) get encrypted G5W_* updates. Their maps and navigation program are also
+    published, readable, in the older sw_backup/navi_backup updates of the same brand and region.
+    """
+    wanted = [row for row in rows if row["model"] == model]
+    if not wanted:
+        raise Stop(f"{model or 'nothing'} is not one of the model IDs listed")
+    names = package_files(nudl, brand, region, wanted[0], **popen)
+    data = next((m for n in names if (m := re.match(r"G5W_NAVI_ALL_([A-Z]+)_([0-9_]+)\.", n))), None)
+    app = next((m for n in names if (m := re.match(r"G5W_NAVI_APP_.*_([0-9a-f]+)\.enc$", n))), None)
+    if not data or not app:
+        return model, None
+    expected = {"data": f"{data[1]}.{data[2].replace('_', '.')}", "app": app[1]}
+
+    def closeness(row):
+        release = [r["version"].split(".")[3:5] for r in (row, wanted[0])]
+        return (release[0] == release[1], len(os.path.commonprefix([row["car"], wanted[0]["car"]])))
+
+    others = [row for row in rows if row["model"] != model]
+    for row in sorted(others, key=closeness, reverse=True)[:12]:
+        if any(n.startswith("navi_backup.tar") for n in package_files(nudl, brand, region, row, **popen)):
+            log.info("%s gets encrypted updates; using the same maps from %s (%s)", model, row["model"], row["car"])
+            return row["model"], expected
+    raise Stop(f"{model} gets encrypted updates and no {brand} model in region {region} has readable maps")
+
+
+def check_versions(folder, expected):
+    """Stops unless the readable maps are the very version the car's own update has."""
+    with tarfile.open(folder / "navi_backup.tar1") as tar:
+        data = [m.name for m in tar if m.name.endswith(".md5")]
+    with tarfile.open(folder / "sw_backup.tar") as tar:
+        apps = [tar.extractfile(m).read(200).decode(errors="replace").strip() for m in tar
+                if m.isfile() and m.name.endswith("/Navi_Version.txt")]
+    if f"{expected['data']}.md5" not in data or not any(a.endswith("." + expected["app"]) for a in apps):
+        raise Stop(f"the readable maps ({data}, {apps}) are not the version this car gets ({expected}); not used")
+    log.info("map version %s and navigation program %s match the car's own update", expected["data"], expected["app"])
+
+
 def list_models(nudl, brand, region, **popen):
     listing = subprocess.run([str(nudl), "list", "-b", brand, "-r", region], capture_output=True,
                              text=True, errors="replace", stdin=subprocess.DEVNULL, **popen)
@@ -166,17 +235,19 @@ def list_models(nudl, brand, region, **popen):
     return rows
 
 
-def fetch_maps(nudl, brand, region, model, rows, work, run=None, choose_version=None):
+def fetch_maps(nudl, brand, region, model, rows, work, run=None, choose_version=None, on_folder=None, **popen):
     """Downloads one model's maps into work and marks the folder as finished."""
     run = run or (lambda command: subprocess.run(command).returncode)
-    chosen = [row for row in rows if row["model"] == model]
-    if not chosen:
-        raise Stop(f"{model or 'nothing'} is not one of the model IDs listed")
-    cars = sorted({row["car"] for row in chosen})
-    out = work / f"{brand}-{region}-{model}"
+    source, expected = map_source(nudl, brand, region, model, rows, **popen)
+    cars = sorted({row["car"] for row in rows if row["model"] == model})
+    chosen = [row for row in rows if row["model"] == source]
+    # Not the plain name: an older kit may have left this model's unusable encrypted files there.
+    out = work / (f"{brand}-{region}-{model}" + ("-readable" if expected else ""))
     out.mkdir(parents=True, exist_ok=True)
+    if on_folder:
+        on_folder(out)
     (out / MARKER).unlink(missing_ok=True)
-    command = [str(nudl), "download", "-b", brand, "-r", region, "-m", model, "-o", str(out)]
+    command = [str(nudl), "download", "-b", brand, "-r", region, "-m", source, "-o", str(out)]
     versions = sorted({row["version"] for row in chosen})
     if len(versions) == 1:
         command += ["-v", versions[0]]  # never a non-Gen5W firmware under the same model ID
@@ -187,6 +258,8 @@ def fetch_maps(nudl, brand, region, model, rows, work, run=None, choose_version=
             raise Stop("download did not finish")
     if not map_folder(out):
         raise Stop(f"the download has no sw_backup.tar + navi_backup.tar1; send the file list of {out}")
+    if expected:
+        check_versions(map_folder(out), expected)
     (out / MARKER).write_text(json.dumps({"brand": brand, "region": region, "model": model, "cars": cars,
                                           "date": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
     return out

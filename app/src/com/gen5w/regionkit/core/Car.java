@@ -55,12 +55,28 @@ public final class Car {
         return slot.equals("1") ? env.navi2 : null;
     }
 
-    /** True if the active maps have the folder layout the map installer knows. */
-    public static boolean knownMapLayout(Env env) {
+    /**
+     * The folder in a map partition that holds BIN and DATA: the partition itself, or "navi" inside it
+     * (seen on CN7NPE). Null if neither has any DATA/NATION.
+     */
+    public static File mapRoot(File partition) {
+        for (File root : new File[] {partition, new File(partition, "navi")}) {
+            String[] nations = new File(root, "DATA/NATION").list();
+            if (nations != null && nations.length > 0) return root;
+        }
+        return null;
+    }
+
+    /** The active maps' region codes, such as MES; null if there are none where the kit looks. */
+    public static String[] mapCodes(Env env) {
         File maps = activeMaps(env);
-        if (maps == null) return false;
-        String[] nations = new File(maps, "DATA/NATION").list();
-        return nations != null && nations.length > 0;
+        File root = maps == null ? null : mapRoot(maps);
+        return root == null ? null : new File(root, "DATA/NATION").list();
+    }
+
+    /** True if the active maps have a folder layout the map installer knows. */
+    public static boolean knownMapLayout(Env env) {
+        return mapCodes(env) != null;
     }
 
     public static Support support(Env env, boolean naviInstalled) {

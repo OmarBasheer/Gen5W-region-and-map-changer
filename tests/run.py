@@ -62,8 +62,13 @@ elif a[0] == "list":
     print('2024_Elantra_USA "Elantra" CN7N.USA.S5W_M.V016.001.250101')
     print('2024_Other_USA "Other" CN7N23.USA.S5W_M.V001.001.250101')
     print('2024_Cc_USA "ccNC car" CN7N.USA.ccNC.V001.001.250101')
+    print('2024_PE_USA "PE" CN7NPE.USA.S5W_M.V016.001.250101')
 elif a[0] == "verify": sys.exit(0)
 elif a[0] == "download":
+    if "2024_PE_USA" in a:
+        print("Files:\\n  G5W_NAVI_APP_MES_ALL_251201_382db1a.enc\\n    CRC32: 0\\n  G5W_NAVI_ALL_MES_18_50_53_021_501_0.bin", flush=True)
+        sys.exit(1)
+    print("Files:\\n  sw_backup.tar\\n    CRC32: 0\\n  navi_backup.tar1", flush=True)
     out = a[a.index("-o") + 1]
     for n in ("sw_backup.tar", "navi_backup.tar1"): shutil.copy({str(src)!r} + "/" + n, out)
 """)
@@ -102,6 +107,22 @@ elif a[0] == "download":
     assert [(r["model"], r["car"]) for r in rows] == [("a", "LX2PE")]
     assert (stick2 / "maps/MES/manifest.tsv").is_file()
     one_step(["1", "1", "", "1", "", "", "y"])  # one-shot path: mode, drive, brand, model
+
+    # A car with encrypted updates gets the readable maps of a related model, only if the versions agree.
+    rows = make_map_usb.list_models(fake, "hyundai", "ME")
+    pe = tmp / "pe"
+    try:
+        make_map_usb.fetch_maps(fake, "hyundai", "ME", "2024_PE_USA", rows, pe)
+        raise AssertionError("used maps of an unknown version")
+    except prepare_usb.Stop:
+        assert make_map_usb.saved_downloads(pe) == []
+    make_tar(src / "sw_backup.tar", {"navi_backup/BIN/new.bin": "program",
+                                     "navi_backup/BIN/G45/Navi_Version.txt": "STD5W.MES.HMC.251201.382db1a"})
+    make_tar(src / "navi_backup.tar1", {"MES.18.50.53.021.501.0.md5": "x",
+                                        "navi_backup/DATA/NATION/MES/new.db": "middle east maps"})
+    make_map_usb.fetch_maps(fake, "hyundai", "ME", "2024_PE_USA", rows, pe)
+    saved = make_map_usb.saved_downloads(pe)
+    assert [(d["model"], d["cars"]) for d in saved] == [("2024_PE_USA", ["CN7NPE"])]
 
     cache = tmp / "cache"
     cache.mkdir()

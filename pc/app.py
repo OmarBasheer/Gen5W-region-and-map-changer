@@ -232,6 +232,9 @@ class App:
             raise Stop("cancelled; press Start again to resume the download")
         return code
 
+    def watch(self, folder):
+        self.watched = folder
+
     def cancel(self):
         self.cancelled = True
         if self.process and self.process.poll() is None:
@@ -300,9 +303,8 @@ class App:
                 if self.run_nudl([str(self.get_nudl()), "verify", "-d", str(out)]) != 0:
                     raise Stop("the saved download is damaged; download it again")
             else:
-                self.watched = self.work / f"{brand}-{region}-{model}"
                 out = kit.fetch_maps(self.get_nudl(), brand, region, model, self.rows, self.work,
-                                     run=self.run_nudl)
+                                     run=self.run_nudl, on_folder=self.watch, **QUIET)
                 self.watched = None
             if not stick:
                 return None
