@@ -29,8 +29,7 @@
     <string name="rv_langs">Languages: %1$s</string>
     <string name="rv_current">Language now: %s</string>
     <string name="rv_maps">Maps: replace with %s. Saved destinations and navigation settings are erased.</string>
-    <string name="rv_kept">Your current maps stay in the car and are not touched, so no USB backup is needed.</string>
-    <string name="rv_backup">Current maps are backed up first.</string>
+    <string name="rv_backup">The new maps go into the map slot your car is not using, and your current maps stay in the car as the way back. If that slot cannot be used, your current maps are backed up to this drive first.</string>
     <string name="rv_nobackup">NO BACKUP. The current maps cannot be restored.</string>
     <string name="rv_unconfirmed">This region code is not confirmed. A wrong code can disable features until you undo.</string>
     <string name="mismatch">These maps need a region that matches %s. Choose that region too.</string>
