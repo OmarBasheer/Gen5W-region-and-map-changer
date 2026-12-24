@@ -13,7 +13,7 @@ prepares the USB drive.
 | What | Status |
 |---|---|
 | Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
-| Version 0.4.0 (current car app) | Tested against a simulated unit only |
+| Version 0.4.1 (current car app) | Tested against a simulated unit only |
 | **Map installation** | **Never run on real hardware** |
 | Cars other than CN7N and CN7N PE | Never run |
 | Windows app | Self-test on a build server; not yet used on a real PC |
@@ -40,7 +40,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.4.0.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.1.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.

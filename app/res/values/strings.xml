@@ -8,7 +8,7 @@
     <string name="reboot">Restart now</string>
     <string name="check_title">1. Your head unit</string>
     <string name="checking">Checking…</string>
-    <string name="unit_info">Software: %1$s\nRegion: %2$s\nLanguages: %3$s\nCurrent maps: %4$s\nUSB drive: %5$s\nMap sets on USB: %6$s</string>
+    <string name="unit_info">Region Kit: %7$s\nSoftware: %1$s\nRegion: %2$s\nLanguages: %3$s\nCurrent maps: %4$s\nUSB drive: %5$s\nMap sets on USB: %6$s</string>
     <string name="none">none</string>
     <string name="engine">Keep the engine running, the car parked and the USB drive inserted until this finishes.</string>
     <string name="task_title">2. What do you want to do?</string>
@@ -22,7 +22,7 @@
     <string name="lang_current">Language to use now</string>
     <string name="keep">Keep the current one</string>
     <string name="maps_title">5. Map set</string>
-    <string name="no_maps">No map set on the USB drive. Build one with prepare_usb.py.</string>
+    <string name="no_maps">No finished map set on the USB drive. On your PC, open Gen5W-Map-App, choose the maps and this USB drive, press Start and wait until it says Done. Then plug the drive in here again.</string>
     <string name="backup">Back up the current maps to the USB drive first (always on)</string>
     <string name="review_title">6. Check and confirm</string>
     <string name="rv_region">Region: %1$s → %2$s</string>

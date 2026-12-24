@@ -8,7 +8,7 @@
     <string name="reboot">إعادة التشغيل الآن</string>
     <string name="check_title">١. وحدة الشاشة</string>
     <string name="checking">جارٍ الفحص…</string>
-    <string name="unit_info">الإصدار: %1$s\nالمنطقة: %2$s\nاللغات: %3$s\nالخرائط الحالية: %4$s\nالفلاشة: %5$s\nالخرائط على الفلاشة: %6$s</string>
+    <string name="unit_info">Region Kit: %7$s\nالإصدار: %1$s\nالمنطقة: %2$s\nاللغات: %3$s\nالخرائط الحالية: %4$s\nالفلاشة: %5$s\nالخرائط على الفلاشة: %6$s</string>
     <string name="none">لا يوجد</string>
     <string name="engine">أبقِ المحرك يعمل والسيارة متوقفة والفلاشة موصولة حتى تنتهي العملية.</string>
     <string name="task_title">٢. ماذا تريد أن تفعل؟</string>
@@ -22,7 +22,7 @@
     <string name="lang_current">اللغة المستخدمة الآن</string>
     <string name="keep">إبقاء الحالية</string>
     <string name="maps_title">٥. مجموعة الخرائط</string>
-    <string name="no_maps">لا توجد خرائط على الفلاشة. جهّزها بأداة prepare_usb.py.</string>
+    <string name="no_maps">لا توجد خرائط مكتملة على الفلاشة. افتح Gen5W-Map-App على الكمبيوتر، واختر الخرائط وهذه الفلاشة، ثم اضغط Start وانتظر حتى تظهر Done. بعدها ركّب الفلاشة هنا من جديد.</string>
     <string name="backup">أخذ نسخة من الخرائط الحالية على الفلاشة أولاً</string>
     <string name="review_title">٦. راجع ثم أكّد</string>
     <string name="rv_region">المنطقة: %1$s ← %2$s</string>

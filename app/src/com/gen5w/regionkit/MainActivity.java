@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
                 env.prop("ro.build.display.id"), region, currentLangs,
                 nations == null ? none : Arrays.toString(nations),
                 usb == null ? none : usb.getPath(),
-                usb == null ? none : String.valueOf(MapInstaller.packs(usb))));
+                usb == null ? none : String.valueOf(MapInstaller.packs(usb)), version()));
         carCodes = Car.codes(env);
         support = Car.support(env, naviInstalled());
         String car = carCodes.isEmpty() ? none : carCodes.get(0);
@@ -574,6 +574,14 @@ public class MainActivity extends Activity {
         // The app may not be allowed to write the stick; root can.
         env.run(NEMESIS, "root", "-c", "cat " + new File(getFilesDir(), session + "-app.log").getAbsolutePath()
                 + " > " + usb.getPath() + "/gen5w-logs/" + session + "-app.log");
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "?";
+        }
     }
 
     private boolean naviInstalled() {
