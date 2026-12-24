@@ -25,13 +25,18 @@ public final class Probe {
                 + env.navi2.getFreeSpace() / 1048576 + " total MB=" + env.navi2.getTotalSpace() / 1048576);
         log.info("probe", "onebin=" + names(env.onebin));
         for (File navi : new File[] {env.navi, env.navi2}) {
-            log.info("probe", navi + "=" + names(navi) + " DATA/NATION=" + names(new File(navi, "DATA/NATION")));
+            File root = Car.mapRoot(navi);
+            log.info("probe", navi + "=" + names(navi) + " map root=" + root
+                    + (root == null ? "" : " BIN=" + names(new File(root, "BIN"))
+                    + " DATA/NATION=" + names(new File(root, "DATA/NATION"))));
         }
         for (String app : new String[] {Car.NAVI_APP, "com.mnsoft.navipopupservice"}) {
             log.info("probe", app + " installed=" + env.run("pm", "path", app).out.startsWith("package:"));
         }
-        log.info("probe", "map codes=" + Arrays.toString(new File(env.navi, "DATA/NATION").list()));
+        log.info("probe", "map codes=" + Arrays.toString(Car.mapCodes(env)));
         log.info("probe", "map slot=" + env.run("cat", env.slotFile.getPath()).out.trim());
+        log.info("probe", "selinux=" + env.run("getenforce").out.trim() + " "
+                + env.run("ls", "-dZ", env.navi.getPath(), env.navi2.getPath()).out.trim());
         log.info("probe", "mounts:\n" + env.run("cat", "/proc/mounts").out.trim());
         if (usb != null) log.info("probe", "USB " + usb + " free MB=" + env.usableSpace(usb) / 1048576
                 + " map sets=" + MapInstaller.packs(usb));

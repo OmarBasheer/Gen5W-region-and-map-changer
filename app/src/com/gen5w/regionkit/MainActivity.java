@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
 
     private void showCheck() {
         begin(R.string.check_title, null);
-        String[] nations = new File(env.navi, "DATA/NATION").list();
+        String[] nations = Car.mapCodes(env);
         String none = getString(R.string.none);
         text(getString(R.string.unit_info,
                 env.prop("ro.build.display.id"), region, currentLangs,

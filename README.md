@@ -12,10 +12,10 @@ prepares the USB drive.
 ## Read this first
 | What | Status |
 |---|---|
-| Region change | Worked on one real unit (CN7N, US firmware) with version 0.1.3 |
-| Version 0.3.1 (current car app) | Tested against a simulated unit only |
+| Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
+| Version 0.4.0 (current car app) | Tested against a simulated unit only |
 | **Map installation** | **Never run on real hardware** |
-| Cars other than CN7N | Never run |
+| Cars other than CN7N and CN7N PE | Never run |
 | Windows app | Self-test on a build server; not yet used on a real PC |
 
 - Use at your own risk. A wrong region or map set can disable features or leave navigation unusable.
@@ -40,7 +40,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.3.1.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.0.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.
@@ -49,11 +49,18 @@ Unzip `releases/gen5w-usb-0.3.1.zip` to the root of an empty USB drive, then fol
 The PC tools fetch [nudl](https://github.com/chenxiaolong/nudl) 1.4.0 (GPL-3.0, not included) and run it only if its
 SHA-256 matches. Downloads and `gen5w-maps.log` are in `gen5w-maps` in your user folder.
 
+## CN7 PE and other cars with encrypted updates
+Newer cars (CN7 PE, Ioniq 6, Niro SG2 2025 and others) get `G5W_*.enc` updates that this kit cannot read. For these the
+PC tool downloads the same maps from another model of the same brand and region, and uses them only if the map version
+and the navigation program version are the ones in the car's own update. Nothing is decrypted. On a CN7N PE the maps
+were found one folder deeper (`/storage/navi2/navi`); the installer accepts both layouts.
+
 ## Map safety
 - The installer reads which partition is in use (`/oem_data/map_index.cfg`: 0 = `/storage/navi`, 1 = `/storage/navi2`)
   and backs up those maps to `gen5w-backup/` on the USB drive, verified before anything changes. Any other value is
   refused. Keep that drive.
-- Only `/storage/navi` is ever written. That 1 means `/storage/navi2` is an assumption; it has not been seen on a unit.
+- Only `/storage/navi` is ever written. A CN7N PE with
+  value 1 had its maps in `/storage/navi2`.
 - A failed copy puts the old maps back. After a power cut, plug in the same drive and run the install again.
 
 ## Undo and recovery
