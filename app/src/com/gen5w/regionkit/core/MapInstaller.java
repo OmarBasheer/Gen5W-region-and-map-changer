@@ -375,7 +375,35 @@ public final class MapInstaller {
 
     private static long mb(long b) { return b / (1024 * 1024); }
 
-    /** Map codes with a map set on the stick. */
+    /**
+     * Copies the manifest of each map set to dir, in the same layout. Android lets an app without the
+     * storage permission enter the USB drive but not list or read it, so the wizard works from these copies.
+     */
+    static void copyManifests(File usb, File dir, Log log) throws IOException {
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+        Files2.clear(dir);
+        dir.setReadable(true, false);
+        dir.setExecutable(true, false);
+        if (usb == null) return;
+        for (String code : packs(usb)) {
+            String rel = "maps/" + code + "/" + Manifest.NAME;
+            File from = new File(usb, rel), to = new File(dir, rel);
+            try {
+                Files2.copy(from, to);
+            } catch (IOException e) {
+                log.error("probe", "cannot read " + from + ": " + e.getMessage());
+                continue;
+            }
+            to.setLastModified(from.lastModified());
+            to.setReadable(true, false);
+            for (File d = to.getParentFile(); !d.equals(dir); d = d.getParentFile()) {
+                d.setReadable(true, false);
+                d.setExecutable(true, false);
+            }
+        }
+    }
+
+    /** Map codes with a map set on the stick, or in a folder of copied manifests. */
     public static List<String> packs(File usb) {
         List<String> out = new ArrayList<String>();
         String[] names = new File(usb, "maps").list();

@@ -8,7 +8,7 @@ import java.nio.channels.OverlappingFileLockException;
 
 /**
  * Root side of the wizard, started with app_process through "nemesis root".
- * Usage: Cli SESSION USB|- probe | maps-install CODE backup|no-backup [unknown-ok] | maps-restore
+ * Usage: Cli SESSION USB|- probe [COPY_DIR] | maps-install CODE backup|no-backup [unknown-ok] | maps-restore
  *        | lang-set LOCALE | lang-undo
  */
 public final class Cli {
@@ -56,6 +56,7 @@ public final class Cli {
         try {
             if (cmd.equals("probe")) {
                 Probe.run(env, log, usb);
+                if (args.length == 4) MapInstaller.copyManifests(usb, new File(args[3]), log);
             } else if (cmd.startsWith("maps-") && !lock(env)) {
                 throw new MapInstaller.Refused("another map job is already running");
             } else if (cmd.equals("maps-install") && (args.length == 5 || args.length == 6) && usb != null) {

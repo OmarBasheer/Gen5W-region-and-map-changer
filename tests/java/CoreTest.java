@@ -216,6 +216,16 @@ public class CoreTest {
         check(Arrays.toString(Car.mapCodes(pe)).equals("[KOR]"), "maps found one folder down");
         check(Car.support(pe, true) == Car.Support.UNTESTED, "PE is untested, not blocked");
         check(cli(pe, peUsb, "probe") == 0, "probe runs on PE");
+
+        // The wizard cannot read the drive itself, so the probe hands it the manifests.
+        File copies = temp();
+        Files2.writeText(new File(copies, "maps/USA/manifest.tsv"), "left from another drive");
+        check(cli(pe, peUsb, "probe", copies.getPath()) == 0, "probe copies manifests");
+        check(MapInstaller.packs(copies).equals(MapInstaller.packs(peUsb))
+                && MapInstaller.packs(copies).equals(Arrays.asList("MES")), "wizard sees the drive's map sets");
+        File original = new File(peUsb, "maps/MES/manifest.tsv"), copied = new File(copies, "maps/MES/manifest.tsv");
+        check(read(copied).equals(read(original)) && copied.lastModified() == original.lastModified(),
+                "copied manifest is the same");
         check(cli(pe, peUsb, "maps-install", "MES", "backup") == 0, "PE install");
         check(read(new File(pe.navi, "DATA/NATION/MES/new.db")).equals("middle east maps"), "PE new maps in slot 0");
         check(read(new File(pe.navi2, "navi/DATA/NATION/KOR/active.db")).equals("active maps"), "PE old maps untouched");

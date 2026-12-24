@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private Log log;
 
     private File usb;
+    private File sets; // copies of the map set manifests on the drive, made by the root side
     private String region = "", currentLangs = "";
     private final Map<String, Integer> available = new TreeMap<String, Integer>();
 
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         log = new Log(new File(getFilesDir(), session + "-app.log"));
+        sets = new File(getFilesDir(), "drive");
         catchCrashes();
         log.info("screen", "created");
 
@@ -139,7 +141,8 @@ public class MainActivity extends Activity {
                 region = env.prop("ro.product.locale.region");
                 currentLangs = env.prop("persist.sys.language_list");
                 scanLanguages();
-                root("probe");
+                root("probe " + sets.getPath());
+                log.info("screen", "map sets on " + usb + ": " + MapInstaller.packs(sets));
                 log.info("screen", "check finished, drawing results");
                 ui.post(new Runnable() {
                     public void run() {
@@ -168,7 +171,7 @@ public class MainActivity extends Activity {
                 env.prop("ro.build.display.id"), region, currentLangs,
                 nations == null ? none : Arrays.toString(nations),
                 usb == null ? none : usb.getPath(),
-                usb == null ? none : String.valueOf(MapInstaller.packs(usb)), version()));
+                usb == null ? none : String.valueOf(MapInstaller.packs(sets)), version()));
         carCodes = Car.codes(env);
         support = Car.support(env, naviInstalled());
         String car = carCodes.isEmpty() ? none : carCodes.get(0);
@@ -197,7 +200,7 @@ public class MainActivity extends Activity {
 
     /** Tells a rebuilt map set from the one already installed. */
     private String stampOf(String pack) {
-        File m = new File(usb, "maps/" + pack + "/" + Manifest.NAME);
+        File m = new File(sets, "maps/" + pack + "/" + Manifest.NAME);
         return pack + ":" + m.length() + ":" + m.lastModified();
     }
 
@@ -208,7 +211,7 @@ public class MainActivity extends Activity {
     private boolean quickPlan() {
         if (usb == null) return false;
         if (support == Car.Support.BLOCKED && !new MapInstaller(env, log).interrupted()) return false;
-        List<String> packs = MapInstaller.packs(usb);
+        List<String> packs = MapInstaller.packs(sets);
         if (packs.size() != 1) return false;
         String pack = packs.get(0);
         if (stampOf(pack).equals(getPreferences(0).getString("installed", ""))) return false;
@@ -218,7 +221,7 @@ public class MainActivity extends Activity {
         for (String l : currentLangs.split(",")) if (l.trim().length() > 0) keep.add(l.trim());
         try {
             carMatch = Car.match(carCodes,
-                    Manifest.read(new File(usb, "maps/" + pack + "/" + Manifest.NAME)).cars);
+                    Manifest.read(new File(sets, "maps/" + pack + "/" + Manifest.NAME)).cars);
             if (!target.equals(region)) LocalePackage.languageList(new ArrayList<String>(keep));
         } catch (IOException e) {
             log.warn("screen", "map set unreadable: " + e.getMessage());
@@ -333,7 +336,7 @@ public class MainActivity extends Activity {
                 else stepTask();
             }
         });
-        List<String> packs = MapInstaller.packs(usb);
+        List<String> packs = MapInstaller.packs(sets);
         if (packs.isEmpty()) {
             text(getString(R.string.no_maps));
             return;
@@ -352,7 +355,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 try {
-                    List<String> cars = Manifest.read(new File(usb, "maps/" + mapCode + "/" + Manifest.NAME)).cars;
+                    List<String> cars = Manifest.read(new File(sets, "maps/" + mapCode + "/" + Manifest.NAME)).cars;
                     carMatch = Car.match(carCodes, cars);
                     if (carMatch == Car.Match.NO) {
                         alert(getString(R.string.wrong_car, String.valueOf(cars), String.valueOf(carCodes)));
