@@ -223,8 +223,8 @@ public class CoreTest {
         check(cli(pe, peUsb, "probe", copies.getPath()) == 0, "probe copies manifests");
         check(MapInstaller.packs(copies).equals(MapInstaller.packs(peUsb))
                 && MapInstaller.packs(copies).equals(Arrays.asList("MES")), "wizard sees the drive's map sets");
-        File original = new File(peUsb, "maps/MES/manifest.tsv"), copied = new File(copies, "maps/MES/manifest.tsv");
-        check(read(copied).equals(read(original)) && copied.lastModified() == original.lastModified(),
+        File onDrive = new File(peUsb, "maps/MES/manifest.tsv"), copied = new File(copies, "maps/MES/manifest.tsv");
+        check(read(copied).equals(read(onDrive)) && copied.lastModified() == onDrive.lastModified(),
                 "copied manifest is the same");
         check(cli(pe, peUsb, "maps-install", "MES", "backup") == 0, "PE install");
         check(read(new File(pe.navi, "DATA/NATION/MES/new.db")).equals("middle east maps"), "PE new maps in slot 0");
