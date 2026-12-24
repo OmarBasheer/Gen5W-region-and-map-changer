@@ -13,7 +13,7 @@ prepares the USB drive.
 | What | Status |
 |---|---|
 | Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
-| Version 0.4.2 (current car app) | Tested against a simulated unit only |
+| Version 0.4.3 (current car app) | Tested against a simulated unit only |
 | **Map installation** | **Never run on real hardware** |
 | Cars other than CN7N and CN7N PE | Never run |
 | Windows app | Self-test on a build server; not yet used on a real PC |
@@ -24,7 +24,7 @@ prepares the USB drive.
 
 ## You need
 - NEMESIS 1.17 or later already installed ([hmg_nemesis](https://github.com/xwtk/hmg_nemesis)).
-- A USB drive, exFAT recommended. For maps, room for the new maps and a backup of the current ones.
+- A USB drive, exFAT recommended. For maps, room for the new maps and, on most cars, a backup of the current ones.
 - For maps: a Windows PC with about 30 GB free.
 
 ## Easiest way: maps and region in one trip
@@ -40,7 +40,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.4.2.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.3.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.
@@ -57,10 +57,11 @@ were found one folder deeper (`/storage/navi2/navi`); the installer accepts both
 
 ## Map safety
 - The installer reads which partition is in use (`/oem_data/map_index.cfg`: 0 = `/storage/navi`, 1 = `/storage/navi2`)
-  and backs up those maps to `gen5w-backup/` on the USB drive, verified before anything changes. Any other value is
+  and, for value 0, backs up those maps to `gen5w-backup/` on the USB drive, verified before anything changes. Any other value is
   refused. Keep that drive.
-- Only `/storage/navi` is ever written. A CN7N PE with
-  value 1 had its maps in `/storage/navi2`.
+- Only `/storage/navi` is ever written. A CN7N PE with value 1 had its maps in `/storage/navi2`. Those maps simply stay
+  there, so no USB backup is made and Restore switches back to them after checking file names and sizes. A later official
+  map update may overwrite them.
 - A failed copy puts the old maps back. After a power cut, plug in the same drive and run the install again.
 
 ## Undo and recovery

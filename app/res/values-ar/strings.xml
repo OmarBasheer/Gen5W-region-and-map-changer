@@ -23,12 +23,13 @@
     <string name="keep">إبقاء الحالية</string>
     <string name="maps_title">٥. مجموعة الخرائط</string>
     <string name="no_maps">لا توجد خرائط مكتملة على الفلاشة. افتح Gen5W-Map-App على الكمبيوتر، واختر الخرائط وهذه الفلاشة، ثم اضغط Start وانتظر حتى تظهر Done. بعدها ركّب الفلاشة هنا من جديد.</string>
-    <string name="backup">أخذ نسخة من الخرائط الحالية على الفلاشة أولاً</string>
+    <string name="backup">الاحتفاظ بإمكانية الرجوع إلى الخرائط الحالية (دائماً)</string>
     <string name="review_title">٦. راجع ثم أكّد</string>
     <string name="rv_region">المنطقة: %1$s ← %2$s</string>
     <string name="rv_langs">اللغات: %1$s</string>
     <string name="rv_current">اللغة الآن: %s</string>
     <string name="rv_maps">الخرائط: استبدالها بـ %s. ستُمسح الوجهات المحفوظة وإعدادات الملاحة.</string>
+    <string name="rv_kept">تبقى خرائطك الحالية في السيارة دون تغيير، لذلك لا حاجة إلى نسخة على الفلاشة.</string>
     <string name="rv_backup">ستُحفظ نسخة من الخرائط الحالية أولاً.</string>
     <string name="rv_nobackup">بدون نسخة احتياطية. لا يمكن استرجاع الخرائط الحالية.</string>
     <string name="rv_unconfirmed">رمز المنطقة غير مؤكد. الرمز الخاطئ قد يعطّل بعض المزايا حتى تتراجع.</string>

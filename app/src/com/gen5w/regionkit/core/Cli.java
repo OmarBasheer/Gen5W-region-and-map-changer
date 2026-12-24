@@ -109,7 +109,7 @@ public final class Cli {
                 saveSession(env, args[0]);
                 new MapInstaller(env, log).install(usb, args[3], !args[4].equals("no-backup"),
                         args.length == 6 && args[5].equals("unknown-ok"));
-            } else if (cmd.equals("maps-restore") && usb != null) {
+            } else if (cmd.equals("maps-restore")) {
                 saveSession(env, args[0]);
                 new MapInstaller(env, log).restore(usb);
             } else if (cmd.equals("lang-set") && args.length == 4) {

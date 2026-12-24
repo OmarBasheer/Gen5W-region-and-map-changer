@@ -14,6 +14,7 @@ import java.util.Properties;
 /**
  * Replaces the maps in /storage/navi. Order: check everything, back up and verify,
  * only then delete, copy, verify, and restore the backup if anything fails.
+ * When the maps in use are in /storage/navi2 they are never written, so they stay there as the backup.
  */
 public final class MapInstaller {
     private static final long MARGIN = 64L * 1024 * 1024;
@@ -25,6 +26,32 @@ public final class MapInstaller {
     public MapInstaller(Env env, Log log) {
         this.env = env;
         this.log = log;
+    }
+
+    /** Names and sizes of the maps left in the second partition. */
+    private File keptFile() { return new File(env.stateDir, "kept-maps.tsv"); }
+
+    private void keep(File maps) throws IOException {
+        Manifest m = Manifest.empty("kept");
+        m.cars.addAll(Car.codes(env));
+        for (String rel : Manifest.ignored(Files2.list(maps))) {
+            if (!rel.startsWith("lost+found/")) m.put(rel, "-", new File(maps, rel).length());
+        }
+        if (m.files.isEmpty()) throw new Refused("no maps found in " + maps);
+        m.write(keptFile());
+        log.info("maps.backup", "the current maps stay in " + maps + " (" + m.files.size() + " files, " + mb(m.bytes())
+                + " MB) and are not touched; no USB backup needed");
+    }
+
+    /** The maps an earlier install left in the second partition, or null if they are not all there. */
+    private Manifest kept(Properties state) throws IOException {
+        if (!"1".equals(state.getProperty("slot")) || state.getProperty("backup", "").length() > 0
+                || !keptFile().isFile()) return null;
+        Manifest m = Manifest.read(keptFile());
+        int bad = m.changed(env.navi2);
+        if (bad == 0) return m;
+        log.warn("maps.backup", bad + " of the old maps' files in " + env.navi2 + " are missing or changed");
+        return null;
     }
 
     public static class Refused extends IOException {
@@ -121,14 +148,17 @@ public final class MapInstaller {
         boolean interrupted = "installing".equals(prev.getProperty("status"));
         // Only /storage/navi is ever written. The active maps may be on the other partition.
         File active = interrupted ? slotDir(prev.getProperty("slot", "")) : Car.activeMaps(env);
-        boolean otherSlot = !active.equals(env.navi);
+        // An earlier install may have left the original maps there; they stay the way back.
+        boolean stillKept = !interrupted && active.equals(env.navi)
+                && "installed".equals(prev.getProperty("status")) && kept(prev) != null;
+        boolean otherSlot = stillKept || !active.equals(env.navi);
         long room = env.usableSpace(env.navi) + Files2.bytes(env.navi);
         if (room < m.bytes() + MARGIN) {
             throw new Refused("not enough space: need " + mb(m.bytes() + MARGIN) + " MB, have " + mb(room) + " MB");
         }
         log.info("maps.check", "space ok: need " + mb(m.bytes()) + " MB, have " + mb(room) + " MB");
 
-        String slot = interrupted ? prev.getProperty("slot", "") : readSlot();
+        String slot = interrupted ? prev.getProperty("slot", "") : stillKept ? "1" : readSlot();
         String backupPath = interrupted ? prev.getProperty("backup", "") : "";
         if (interrupted && backupPath.length() > 0) {
             // The stick may be mounted elsewhere this time. Without the backup there is no way back.
@@ -143,6 +173,10 @@ public final class MapInstaller {
             // What is on the unit now is half-copied; backing it up would replace a good backup with junk.
             log.warn("maps.backup", "previous install was interrupted, keeping its backup: "
                     + (backupPath.length() > 0 ? backupPath : "none"));
+        } else if (stillKept) {
+            log.info("maps.backup", "the original maps are still in " + env.navi2 + "; no USB backup needed");
+        } else if (otherSlot) {
+            keep(active);
         } else if (backup && Files2.bytes(active) > 0) {
             log.info("maps.backup", "active maps are in " + active);
             backupPath = backup(usb, active);
@@ -154,6 +188,7 @@ public final class MapInstaller {
         remount(true);
         try {
             saveState("installing", backupPath, slot);
+            if (stillKept) writeSlot(slot); // a power cut must not leave the unit on half-copied maps
             try {
                 replace(src, m, "maps.copy");
                 finishTree(code + "_" + stamp());
@@ -196,6 +231,18 @@ public final class MapInstaller {
 
     public void restore(File usb) throws IOException {
         Properties p = state();
+        Manifest old = kept(p);
+        if (old != null) {
+            log.info("maps.restore", "the previous maps are still in " + env.navi2 + ", switching back to them");
+            stopNavi();
+            writeSlot("1");
+            saveState("restored", "", "1");
+            clearNaviData();
+            warnRegion(old);
+            log.info("maps.done", "previous maps restored; restart the unit");
+            return;
+        }
+        if (usb == null) throw new Refused("plug in the USB drive that holds the map backup");
         File dir = backupOnStick(usb, p.getProperty("backup", ""));
         if (dir == null) throw new Refused("no complete map backup on this USB drive");
         Manifest m = Manifest.read(new File(dir, Manifest.NAME));

@@ -23,12 +23,13 @@
     <string name="keep">Keep the current one</string>
     <string name="maps_title">5. Map set</string>
     <string name="no_maps">No finished map set on the USB drive. On your PC, open Gen5W-Map-App, choose the maps and this USB drive, press Start and wait until it says Done. Then plug the drive in here again.</string>
-    <string name="backup">Back up the current maps to the USB drive first (always on)</string>
+    <string name="backup">Keep a way back to the current maps (always on)</string>
     <string name="review_title">6. Check and confirm</string>
     <string name="rv_region">Region: %1$s → %2$s</string>
     <string name="rv_langs">Languages: %1$s</string>
     <string name="rv_current">Language now: %s</string>
     <string name="rv_maps">Maps: replace with %s. Saved destinations and navigation settings are erased.</string>
+    <string name="rv_kept">Your current maps stay in the car and are not touched, so no USB backup is needed.</string>
     <string name="rv_backup">Current maps are backed up first.</string>
     <string name="rv_nobackup">NO BACKUP. The current maps cannot be restored.</string>
     <string name="rv_unconfirmed">This region code is not confirmed. A wrong code can disable features until you undo.</string>

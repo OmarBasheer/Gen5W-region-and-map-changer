@@ -91,6 +91,7 @@ public class CoreTest {
         check(read(u.slotFile).equals("0"), "slot stays 0");
         check(u.commands.contains("pm clear com.mnsoft.navi"), "navigation data cleared");
         check(new File(usb, "gen5w-logs/t1.log").isFile(), "log on USB");
+        check(read(new File(usb, "gen5w-logs/t1.log")).contains("[maps.backup] copied "), "backup shows progress");
         check(cli(u, usb, "maps-restore") == 0, "restore succeeds");
         check(read(new File(u.navi, "DATA/NATION/KOR/old.db")).equals("korea maps"), "old maps back");
         check(read(u.slotFile).equals("0"), "slot after restore");
@@ -186,15 +187,30 @@ public class CoreTest {
         copyTree(template, two);
         Unit b = secondSlot();
         check(cli(b, two, "maps-install", "MES", "backup") == 0, "install from slot 1");
-        String saved = new File(two, "gen5w-backup").list()[0];
-        check(read(new File(two, "gen5w-backup/" + saved + "/navi/DATA/NATION/KOR/active.db")).equals("active maps"),
-                "active maps backed up");
+        check(!new File(two, "gen5w-backup").exists(), "no USB backup when the old maps stay in the car");
         check(read(new File(b.navi2, "DATA/NATION/KOR/active.db")).equals("active maps"), "slot 2 untouched");
         check(read(b.slotFile).equals("0"), "switched to new maps");
         b.commands.clear();
         check(cli(b, two, "maps-restore") == 0, "restore to slot 1");
         check(read(b.slotFile).equals("1"), "back on slot 1");
         check(!b.commands.toString().contains("remount"), "switching back copies nothing");
+        // Installing twice keeps the way back to the originals, also after a failed copy or a power cut.
+        check(cli(b, two, "maps-install", "MES", "backup") == 0, "install again");
+        check(cli(b, two, "maps-install", "MES", "backup") == 0, "install over the new maps");
+        check(!new File(two, "gen5w-backup").exists() && read(b.slotFile).equals("0"), "still no USB backup");
+        File props = new File(b.stateDir, "maps.properties");
+        Files2.writeText(props, "status=installing\nbackup=\nslot=1\n");
+        Files2.writeText(b.slotFile, "1");
+        Files2.clear(b.navi);
+        check(cli(b, two, "maps-install", "MES", "backup") == 0, "interrupted install resumes without a backup");
+        check(read(new File(b.navi, "DATA/NATION/MES/new.db")).equals("middle east maps"), "resumed maps present");
+        check(Cli.run(b, new String[] {"t1", "-", "maps-restore"}) == 0, "restore needs no drive");
+        check(read(b.slotFile).equals("1"), "originals in use again");
+        check(cli(b, two, "maps-install", "MES", "backup") == 0, "install once more");
+        Files2.writeText(new File(b.navi2, "DATA/NATION/KOR/active.db"), "overwritten by an update");
+        check(cli(b, two, "maps-restore") == 3 && read(b.slotFile).equals("0"), "changed originals are not switched to");
+        check(cli(b, two, "maps-install", "MES", "backup") == 0 && new File(two, "gen5w-backup").list().length == 1,
+                "with the originals gone the USB backup is made");
         Files2.writeText(b.slotFile, "7");
         check(cli(b, two, "maps-install", "MES", "backup") == 3, "unknown slot refused");
 
@@ -245,13 +261,24 @@ public class CoreTest {
         check(Cli.outcome(jobText.substring(0, jobText.lastIndexOf("[end]"))) == null, "job log without an end is running");
         check(Boolean.FALSE.equals(Cli.outcome("[start] probe\nx [INFO] [end] probe OK\nx [INFO] [start] maps-install\n"
                 + "x [ERROR] [end] failed: x")), "failed job");
-        check(jobText.contains("[maps.backup] copied "), "backup shows progress");
+        check(jobText.contains("not touched; no USB backup needed"), "log says why there is no backup");
         check(read(new File(pe.navi, "DATA/NATION/MES/new.db")).equals("middle east maps"), "PE new maps in slot 0");
         check(read(new File(pe.navi2, "navi/DATA/NATION/KOR/active.db")).equals("active maps"), "PE old maps untouched");
         check(read(pe.slotFile).equals("0"), "PE switched to new maps");
         check(cli(pe, peUsb, "maps-restore") == 0, "PE restore");
         check(read(pe.slotFile).equals("1"), "PE back on its own maps");
-        // Same restore when the old slot is gone: the nested folder comes back as a real folder.
+        // A USB backup from before 0.4.3, with the old slot gone: the nested folder comes back as a real folder.
+        File old = new File(peUsb, "gen5w-backup/20260101-000000");
+        Manifest om = Manifest.empty("backup");
+        om.cars.add("CN7NPE");
+        for (String rel : Files2.list(pe.navi2)) {
+            File from = new File(pe.navi2, rel);
+            om.put(rel, Files2.copy(from, new File(old, "navi/" + rel)), from.length());
+        }
+        om.write(new File(old, "manifest.tsv"));
+        Files2.writeText(new File(old, "COMPLETE"), "ok");
+        Files2.writeText(new File(pe.stateDir, "maps.properties"),
+                "status=installed\nbackup=" + old.getPath() + "\nslot=1\n");
         Files2.clear(pe.navi2);
         pe.commands.clear();
         check(cli(pe, peUsb, "maps-restore") == 0, "PE restore from the drive");

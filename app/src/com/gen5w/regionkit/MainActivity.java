@@ -394,7 +394,8 @@ public class MainActivity extends Activity {
         }
         if (doMaps) {
             text(getString(R.string.rv_maps, mapCode));
-            text(getString(backup ? R.string.rv_backup : R.string.rv_nobackup));
+            text(getString(env.navi2.equals(Car.activeMaps(env)) ? R.string.rv_kept
+                    : backup ? R.string.rv_backup : R.string.rv_nobackup));
         }
         final EditText typed;
         if (doMaps && carMatch == Car.Match.UNKNOWN) {

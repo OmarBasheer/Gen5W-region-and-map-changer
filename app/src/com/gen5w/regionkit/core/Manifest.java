@@ -107,6 +107,16 @@ public final class Manifest {
         return bad;
     }
 
+    /** Quick check without reading the files: how many are missing or have another size. */
+    public int changed(File root) {
+        int bad = 0;
+        for (Map.Entry<String, Entry> e : files.entrySet()) {
+            File f = new File(root, e.getKey());
+            if (!f.isFile() || f.length() != e.getValue().size) bad++;
+        }
+        return bad;
+    }
+
     public static Manifest empty(String region) {
         return new Manifest(region, new LinkedHashMap<String, Entry>());
     }
