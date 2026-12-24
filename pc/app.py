@@ -27,7 +27,9 @@ MAP_CODES = {"US": "USA", "ME": "MES", "KR": "KOR", "CA": "CAN", "IN": "IND", "I
 NO_DRIVE = "No USB drive yet: only download to this PC"
 NEW = "Download now..."
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+CANCELLED = "Download cancelled. What was downloaded is kept; press Start again to resume."
 STALLED = 180  # seconds without a new byte before the window says so
+SLEEP = ["ping", "-n", "60", "127.0.0.1"] if os.name == "nt" else ["sleep", "60"]  # for the self test
 log = logging.getLogger("app")
 
 
@@ -286,6 +288,7 @@ class App:
             self.show_progress(folder)
         elif self.note:
             self.status["text"], self.note = self.note, None
+            self.stop["state"] = "disabled"  # only the download can be cancelled
             self.bar["value"] = 0
         while not self.events.empty():
             handler, value = self.events.get()
@@ -301,24 +304,29 @@ class App:
 
     def run_nudl(self, command):
         if self.cancelled:
-            return 1
+            raise Stop(CANCELLED)
         self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, errors="replace", **QUIET)
+        if self.cancelled:  # pressed while the process was starting
+            self.process.kill()
         for line in self.process.stdout:
             self.listed.feed(line)
             if line.strip():
                 log.info("nudl: %s", line.strip())
         code = self.process.wait()
         if self.cancelled:
-            raise Stop("cancelled; press Start again to resume the download")
+            raise Stop(CANCELLED)
         return code
 
     def watch(self, folder):
         self.listed, self.last_files, self.last_change = FileList(), None, time.monotonic()
-        self.watched = folder
+        if not self.cancelled:
+            self.watched = folder
 
     def cancel(self):
-        self.cancelled = True
+        self.cancelled, self.watched = True, None
+        self.stop["state"] = "disabled"
+        self.status["text"] = "Cancelling..."
         if self.process and self.process.poll() is None:
             self.process.kill()
 
@@ -388,6 +396,8 @@ class App:
                 out = kit.fetch_maps(self.get_nudl(), brand, region, model, self.rows, self.work,
                                      run=self.run_nudl, on_folder=self.watch, **QUIET)
                 self.watched = None
+            if self.cancelled:
+                raise Stop(CANCELLED)
             if not stick:
                 return None
             self.note = f"Writing the maps to {stick}. Keep it plugged in..."
@@ -455,8 +465,21 @@ def selftest():
         app.last_change -= STALLED
         app.poll()
         assert "Nothing new for 3 minutes" in app.status["text"], app.status["text"]
-        with mock.patch.object(app, "show_progress", side_effect=OSError):
+        # Cancel works even if updating the window fails, and Start comes back.
+        app.in_background(lambda: app.run_nudl(SLEEP), None)
+        app.stop["state"] = "normal"
+        with mock.patch.object(app, "show_progress", side_effect=OSError), \
+                mock.patch.object(messagebox, "showerror") as shown:
             app.poll()
+            deadline = time.monotonic() + 30
+            while not app.process and time.monotonic() < deadline:
+                time.sleep(0.05)
+            app.stop.invoke()
+            while app.busy and time.monotonic() < deadline:
+                root.update()
+                time.sleep(0.05)
+        assert not app.busy and str(app.start["state"]) == "normal"
+        assert shown.call_args[0][1] == CANCELLED
         root.destroy()
 
 
