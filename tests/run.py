@@ -124,6 +124,29 @@ elif a[0] == "download":
     saved = make_map_usb.saved_downloads(pe)
     assert [(d["model"], d["cars"]) for d in saved] == [("2024_PE_USA", ["CN7NPE"])]
 
+    try:
+        import app
+    except ModuleNotFoundError as e:
+        if e.name not in ("tkinter", "_tkinter"):
+            raise
+        print("SKIPPED download progress: this Python has no tkinter")
+    else:
+        listed = app.FileList()
+        for line in ("Size: 0 bytes", "Files:", "  navi_backup.tar1", "    CRC32: 0C2246B8", "    Size: 400 bytes",
+                     "  TarList.txt_encrypted", "    Size: 100 bytes", "  TarList.txt_encrypted.rsa", "    Size: 10 bytes"):
+            listed.feed(line + "\n")
+        assert listed.sizes == {"navi_backup.tar1": 400, "TarList.txt_encrypted": 100, "TarList.txt_encrypted.rsa": 10}
+        part = "navi_backup__DOT__tar1.z01"
+        for files, expected in (
+                ({}, 0),
+                ({"CAR.ver": 50, part: 90, "navi_backup__DOT__tar1.z02.nudl_download": 30}, 120),
+                ({part: 200, "navi_backup.tar1.nudl_extract": 50}, 200),  # unpacking, not counted twice
+                ({part: 200, "navi_backup.tar1.nudl_extract": 300}, 300),
+                ({part: 200, "navi_backup.tar1": 400}, 400),  # parts not deleted yet
+                ({"navi_backup.tar1": 400, "TarList.txt_encrypted": 100, "TarList.txt_encrypted.rsa": 10}, 510)):
+            assert app.downloaded(files, listed.sizes) == expected, files
+        print("OK download progress")
+
     cache = tmp / "cache"
     cache.mkdir()
     with mock.patch("urllib.request.urlopen", lambda *a, **k: io.BytesIO(b"tampered")):
