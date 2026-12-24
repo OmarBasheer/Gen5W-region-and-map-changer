@@ -4,15 +4,18 @@ import json
 import logging
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
+from unittest import mock
 
 import drive_picker
 import make_map_usb as kit
@@ -24,6 +27,7 @@ MAP_CODES = {"US": "USA", "ME": "MES", "KR": "KOR", "CA": "CAN", "IN": "IND", "I
 NO_DRIVE = "No USB drive yet: only download to this PC"
 NEW = "Download now..."
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+STALLED = 180  # seconds without a new byte before the window says so
 log = logging.getLogger("app")
 
 
@@ -34,6 +38,50 @@ def bundled_package():
     root = Path(__file__).resolve().parent.parent
     built = root / "dist" / "gen5w.regionkit.zip"
     return built if built.is_file() else root / "releases" / "gen5w.regionkit.zip"
+
+
+class FileList:
+    """The files and sizes nudl prints before it starts downloading."""
+
+    def __init__(self):
+        self.sizes, self.name, self.listing = {}, None, False
+
+    def feed(self, line):
+        if line.strip() == "Files:":
+            self.sizes, self.name, self.listing = {}, None, True
+        elif self.listing:
+            size = re.fullmatch(r"\s+Size: (\d+) bytes\s*", line)
+            if size and self.name:
+                self.sizes = {**self.sizes, self.name: int(size[1])}  # the window's thread reads this
+            elif re.match(r"  \S", line):
+                self.name = line.strip()
+
+
+def folder_files(folder):
+    """Path and size of each file; nudl renames and deletes files while this runs."""
+    found = {}
+    for parent, _, names in os.walk(folder):
+        for name in names:
+            path = Path(parent, name)
+            try:
+                found[path.relative_to(folder).as_posix()] = path.stat().st_size
+            except OSError:
+                pass
+    return found
+
+
+def downloaded(files, sizes):
+    """Bytes finished out of sum(sizes). A file arrives as zip parts, is unpacked, then the parts are deleted."""
+    parts, unpacking = dict.fromkeys(sizes, 0), dict.fromkeys(sizes, 0)
+    for path, size in files.items():
+        plain = path.replace("__DOT__", ".")
+        owner = next((name for name in sizes if plain.startswith(name + ".")), None)
+        if owner:
+            group = unpacking if path.endswith((".nudl_extract", ".nudl_verify")) else parts
+            group[owner] += size
+    # The parts are smaller than the unpacked file by an amount nudl does not print, so this is an estimate.
+    return sum(size if name in files else min(size, max(parts[name], unpacking[name]))
+               for name, size in sizes.items())
 
 
 class QueueLog(logging.Handler):
@@ -59,6 +107,8 @@ class App:
         self.events, self.lines = queue.Queue(), queue.Queue()
         self.rows, self.drives, self.saved = [], [], []
         self.busy, self.process, self.cancelled, self.watched = False, None, False, None
+        self.listed, self.last_files, self.last_change = FileList(), None, 0
+        self.note = None  # a status text from the worker thread
 
         root.title("Gen5W region & map changer")
         frame = ttk.Frame(root, padding=14)
@@ -96,9 +146,11 @@ class App:
         self.stop.pack(side="left", padx=4)
         self.status = ttk.Label(frame, text="")
         self.status.grid(row=6, column=0, columnspan=2, sticky="w")
+        self.bar = ttk.Progressbar(frame, maximum=100)
+        self.bar.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 6))
         self.output = tk.Text(frame, height=12, width=90, state="disabled", wrap="word")
-        self.output.grid(row=7, column=0, columnspan=2, sticky="nsew")
-        frame.rowconfigure(7, weight=1)
+        self.output.grid(row=8, column=0, columnspan=2, sticky="nsew")
+        frame.rowconfigure(8, weight=1)
 
         if self.settings.get("brand") in kit.BRANDS:
             self.brand.set(self.settings["brand"])
@@ -189,6 +241,7 @@ class App:
 
     def idle(self):
         self.busy, self.watched = False, None
+        self.bar["value"] = 0
         self.start["state"] = "normal"
         self.stop["state"] = "disabled"
         self.find["state"] = "normal" if self.source.current() == 0 else "disabled"
@@ -197,20 +250,47 @@ class App:
         self.status["text"] = "Stopped."
         messagebox.showerror("Stopped", message, parent=self.root)
 
+    def show_progress(self, folder):
+        files, sizes = folder_files(folder), self.listed.sizes
+        if files != self.last_files:
+            self.last_files, self.last_change = files, time.monotonic()
+        total = sum(sizes.values())
+        if total:
+            done = downloaded(files, sizes)
+            percent = min(99, done * 100 // total)  # 100 only once nudl has checked everything
+            self.bar["value"] = percent
+            text = f"Downloading... about {percent}% ({done / 1e9:.2f} of {total / 1e9:.2f} GB)"
+        else:
+            text = "Downloading... getting the file list"
+        quiet = int(time.monotonic() - self.last_change)
+        if quiet >= STALLED:
+            text += (f". Nothing new for {quiet // 60} minutes: check the internet connection, or press "
+                     "Cancel download and then Start to resume.")
+        self.status["text"] = text
+
     def poll(self):
+        try:
+            self.update_window()
+        except Exception:  # one failed update must not stop the later ones
+            log.exception("could not update the window")
+        self.root.after(500, self.poll)
+
+    def update_window(self):
         while not self.lines.empty():
             self.output["state"] = "normal"
             self.output.insert("end", self.lines.get() + "\n")
             self.output.see("end")
             self.output["state"] = "disabled"
-        if self.watched and self.watched.is_dir():
-            size = sum(p.stat().st_size for p in self.watched.rglob("*") if p.is_file())
-            self.status["text"] = f"Downloading... {size / 1e9:.2f} GB so far"
+        folder = self.watched  # the worker thread may clear it
+        if folder:
+            self.show_progress(folder)
+        elif self.note:
+            self.status["text"], self.note = self.note, None
+            self.bar["value"] = 0
         while not self.events.empty():
             handler, value = self.events.get()
             self.idle()
             handler(value)
-        self.root.after(500, self.poll)
 
     def get_nudl(self):
         if not self.nudl:
@@ -225,6 +305,7 @@ class App:
         self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, errors="replace", **QUIET)
         for line in self.process.stdout:
+            self.listed.feed(line)
             if line.strip():
                 log.info("nudl: %s", line.strip())
         code = self.process.wait()
@@ -233,6 +314,7 @@ class App:
         return code
 
     def watch(self, folder):
+        self.listed, self.last_files, self.last_change = FileList(), None, time.monotonic()
         self.watched = folder
 
     def cancel(self):
@@ -308,6 +390,7 @@ class App:
                 self.watched = None
             if not stick:
                 return None
+            self.note = f"Writing the maps to {stick}. Keep it plugged in..."
             handler = logging.FileHandler(stick / "gen5w-prepare.log", encoding="utf-8")
             logging.getLogger().addHandler(handler)
             try:
@@ -363,6 +446,17 @@ def selftest():
         assert (stick / "maps/USA/manifest.tsv").is_file()
         assert (stick / "packages/gen5w.regionkit.zip").stat().st_size > 10000
         assert app.drive.get() == NO_DRIVE
+        # The progress line keeps working when files disappear, as they do after unpacking.
+        app.watch(src)
+        for line in ("Files:", "  sw_backup.tar", "    Size: 10240 bytes", "  gone.tar", "    Size: 10240 bytes"):
+            app.listed.feed(line)
+        app.poll()
+        assert "about 50%" in app.status["text"], app.status["text"]
+        app.last_change -= STALLED
+        app.poll()
+        assert "Nothing new for 3 minutes" in app.status["text"], app.status["text"]
+        with mock.patch.object(app, "show_progress", side_effect=OSError):
+            app.poll()
         root.destroy()
 
 
