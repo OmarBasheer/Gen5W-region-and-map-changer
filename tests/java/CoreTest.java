@@ -226,7 +226,26 @@ public class CoreTest {
         File onDrive = new File(peUsb, "maps/MES/manifest.tsv"), copied = new File(copies, "maps/MES/manifest.tsv");
         check(read(copied).equals(read(onDrive)) && copied.lastModified() == onDrive.lastModified(),
                 "copied manifest is the same");
+        // Another process holds the lock: a plain answer, nothing touched, and the first job stays visible.
+        check(Cli.jobLog(pe) == null, "no job yet");
+        check(cli(pe, peUsb, "maps-status") == 0, "nothing running");
+        java.io.RandomAccessFile lock = new java.io.RandomAccessFile(new File(pe.stateDir, "maps.lock"), "rw");
+        lock.getChannel().lock();
+        check(cli(pe, peUsb, "maps-install", "MES", "backup") == Cli.BUSY, "second install is refused as busy");
+        check(cli(pe, peUsb, "maps-status") == Cli.BUSY, "status says busy");
+        check(!new File(peUsb, "gen5w-backup").exists() && Cli.jobLog(pe) == null, "busy changes nothing");
+        lock.close();
+        check(Cli.heldElsewhere(new IOException("fcntl failed: EAGAIN (Try again)")), "Android's held lock error");
+        check(!Cli.heldElsewhere(new IOException("open failed: EROFS")), "other errors stay errors");
+        check(!new MapInstaller(pe, new Log()).installed(copies, "MES"), "not installed yet");
         check(cli(pe, peUsb, "maps-install", "MES", "backup") == 0, "PE install");
+        check(new MapInstaller(pe, new Log()).installed(copies, "MES"), "not offered again");
+        String jobText = read(Cli.jobLog(pe));
+        check(Boolean.TRUE.equals(Cli.outcome(jobText)), "job log says it worked");
+        check(Cli.outcome(jobText.substring(0, jobText.lastIndexOf("[end]"))) == null, "job log without an end is running");
+        check(Boolean.FALSE.equals(Cli.outcome("[start] probe\nx [INFO] [end] probe OK\nx [INFO] [start] maps-install\n"
+                + "x [ERROR] [end] failed: x")), "failed job");
+        check(jobText.contains("[maps.backup] copied "), "backup shows progress");
         check(read(new File(pe.navi, "DATA/NATION/MES/new.db")).equals("middle east maps"), "PE new maps in slot 0");
         check(read(new File(pe.navi2, "navi/DATA/NATION/KOR/active.db")).equals("active maps"), "PE old maps untouched");
         check(read(pe.slotFile).equals("0"), "PE switched to new maps");

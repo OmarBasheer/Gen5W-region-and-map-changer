@@ -47,7 +47,12 @@ public final class MapInstaller {
     }
 
     private void saveState(String status, String backup, String slot) throws IOException {
-        Files2.writeText(stateFile(), "status=" + status + "\nbackup=" + backup + "\nslot=" + slot + "\n");
+        saveState(status, backup, slot, "");
+    }
+
+    private void saveState(String status, String backup, String slot, String pack) throws IOException {
+        Files2.writeText(stateFile(), "status=" + status + "\nbackup=" + backup + "\nslot=" + slot
+                + "\npack=" + pack + "\n");
         // The wizard runs as an app and needs to see that an install was interrupted.
         env.stateDir.setReadable(true, false);
         env.stateDir.setExecutable(true, false);
@@ -57,6 +62,27 @@ public final class MapInstaller {
     public boolean interrupted() {
         try {
             return "installing".equals(state().getProperty("status"));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Tells a rebuilt map set from the one already installed. */
+    private static String stampOf(File root, String code) {
+        File m = new File(root, "maps/" + code + "/" + Manifest.NAME);
+        return code + "-" + m.length() + "-" + m.lastModified() / 2000; // exFAT and FAT round the time
+    }
+
+    /** Whether the map set in root (the drive, or copied manifests) is the one on the unit. */
+    public boolean installed(File root, String code) {
+        try {
+            Properties p = state();
+            if (!"installed".equals(p.getProperty("status"))) return false;
+            String pack = p.getProperty("pack", "");
+            if (pack.length() > 0) return pack.equals(stampOf(root, code));
+            // Installed by a version that did not record the map set.
+            String[] codes = Car.mapCodes(env);
+            return codes != null && java.util.Arrays.asList(codes).contains(code);
         } catch (IOException e) {
             return false;
         }
@@ -144,7 +170,7 @@ public final class MapInstaller {
             remount(false);
         }
         writeSlot("0");
-        saveState("installed", backupPath, slot);
+        saveState("installed", backupPath, slot, stampOf(usb, code));
         clearNaviData();
         log.info("maps.done", code + " maps installed; restart the unit");
     }
@@ -243,12 +269,21 @@ public final class MapInstaller {
         log.info("maps.backup", "copying " + mb(bytes) + " MB to " + dir);
         Manifest m = Manifest.empty("backup");
         m.cars.addAll(Car.codes(env));
+        long seen = 0;
+        int last = 0;
         for (String rel : Manifest.ignored(Files2.list(maps))) {
             if (rel.startsWith("lost+found/")) continue;
             File f = new File(maps, rel);
             m.put(rel, Files2.copy(f, new File(dst, rel)), f.length());
+            seen += f.length();
+            int pct = (int) (seen * 100 / Math.max(1, bytes));
+            if (pct >= last + 5) {
+                last = pct - pct % 5;
+                log.info("maps.backup", "copied " + mb(seen) + " of " + mb(bytes) + " MB (" + pct + "%)");
+            }
         }
         if (m.files.isEmpty()) return "";
+        log.info("maps.backup", "checking the copy");
         m.write(new File(dir, Manifest.NAME));
         if (m.verify(dst, log, "maps.backup") > 0) throw new Refused("backup did not verify; nothing was changed");
         Files2.writeText(new File(dir, "COMPLETE"), "ok\n");

@@ -37,6 +37,7 @@
     <string name="pick_task">اختر مهمة واحدة على الأقل.</string>
     <string name="confirm_undo">متابعة؟</string>
     <string name="working">جارٍ العمل. لا تطفئ السيارة.</string>
+    <string name="running">هناك عملية خرائط قيد التنفيذ. يمكنك مغادرة هذه الشاشة وستستمر العملية. أبقِ المحرك يعمل والفلاشة موصولة، ولا تُعد التشغيل.</string>
     <string name="done">انتهت العملية. أعد التشغيل للتطبيق.</string>
     <string name="failed">توقفت العملية. راجع السجل أدناه وفي مجلد gen5w-logs على الفلاشة.</string>
     <string name="level_verified">السيارة %s: تم اختبار تغيير المنطقة على هذه السيارة. تثبيت الخرائط لم يُختبر على أي سيارة بعد.</string>

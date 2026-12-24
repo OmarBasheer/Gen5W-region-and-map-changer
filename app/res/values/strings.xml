@@ -37,6 +37,7 @@
     <string name="pick_task">Choose at least one task.</string>
     <string name="confirm_undo">Continue?</string>
     <string name="working">Working. Do not switch off the car.</string>
+    <string name="running">A map job is already running. You can leave this screen; it carries on. Keep the engine running and the USB drive inserted, and do not restart.</string>
     <string name="done">Finished. Restart to apply.</string>
     <string name="failed">Stopped. See the log below and in gen5w-logs on the USB drive.</string>
     <string name="level_verified">Car %s: region change has been tested on this car. Map installation has not been tested on any car yet.</string>
