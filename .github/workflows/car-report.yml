@@ -1,0 +1,62 @@
+# Answers a new car report, and proposes adding the car once a maintainer sets the label "car-confirmed".
+# Only people with triage access can set labels, and nothing is merged automatically.
+name: Car report
+on:
+  issues:
+    types: [opened, labeled]
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+concurrency: car-report
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  ISSUE: ${{ github.event.issue.number }}
+  ISSUE_BODY: ${{ github.event.issue.body }}
+jobs:
+  answer:
+    if: github.event.action == 'opened' && contains(github.event.issue.body, '### Car code')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 tools/cars.py check > reply.md
+          gh label create car-report --color 1d76db --description "How the kit went on a car" || true
+          gh label create car-confirmed --color 0e8a16 --description "Set this to propose adding the car to the list" || true
+          gh issue edit "$ISSUE" --add-label car-report
+          gh issue comment "$ISSUE" --body-file reply.md
+  add:
+    if: github.event.action == 'labeled' && github.event.label.name == 'car-confirmed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if ! code=$(python3 tools/cars.py add "$ISSUE" 2> problem.txt); then
+            { echo "The car was not added:"; echo; cat problem.txt; } > reply.md
+            gh issue comment "$ISSUE" --body-file reply.md
+            exit 0
+          fi
+          branch="car-report-$ISSUE"
+          title="List $code as a car the kit worked on"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add cars.json CARS.md app/src/com/gen5w/regionkit/core/Car.java
+          git commit -m "$title (#$ISSUE)"
+          git push --force origin "$branch"
+          cat > pr.md <<EOT
+          From the report in #$ISSUE. Compare the changed row with that report before merging.
+
+          The list on GitHub changes when this is merged. Region Kit itself calls the car tested only from the next
+          release built from this code.
+
+          Closes #$ISSUE
+          EOT
+          if url=$(gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "$title" --body-file pr.md); then
+            echo "Proposed in $url" > reply.md
+          else
+            # The repository setting "Allow GitHub Actions to create and approve pull requests" is off.
+            echo "The change is ready: [open the pull request]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$branch?expand=1)" > reply.md
+          fi
+          gh issue comment "$ISSUE" --body-file reply.md

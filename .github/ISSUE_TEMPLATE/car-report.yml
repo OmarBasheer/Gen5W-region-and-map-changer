@@ -1,0 +1,93 @@
+name: Car report
+description: Tell us how Region Kit went on your car, working or not, so more cars can be listed.
+title: "Car report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Do not post your VIN, plate, address or photos that show them.
+        The quickest way is the PC app: plug in the USB drive you used in the car and press **Report a result**.
+        It fills in the details below and copies a cleaned log. Without it, the first screen of Region Kit shows them.
+  - type: input
+    id: car
+    attributes:
+      label: Car
+      description: Model, year and the country it was sold in.
+      placeholder: Hyundai Elantra N 2022, USA
+    validations:
+      required: true
+  - type: input
+    id: car_code
+    attributes:
+      label: Car code
+      description: Shown as "Car ..." on the first screen of Region Kit.
+      placeholder: CN7N
+    validations:
+      required: true
+  - type: input
+    id: kit
+    attributes:
+      label: Region Kit version
+      placeholder: 0.4.5
+    validations:
+      required: true
+  - type: dropdown
+    id: region_result
+    attributes:
+      label: Region change
+      options:
+        - Worked
+        - Did not work
+        - Not tried
+    validations:
+      required: true
+  - type: dropdown
+    id: maps_result
+    attributes:
+      label: Map installation
+      description: Restart and open navigation before answering.
+      options:
+        - Worked, navigation opens with the new maps
+        - Installed, but navigation has a problem
+        - Stopped or failed
+        - Not tried
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What happened
+      description: Anything that went wrong or surprised you, and whether Restore worked if you used it.
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware
+      placeholder: CN7N.USA.0000.V015.012.260507
+  - type: input
+    id: nemesis
+    attributes:
+      label: NEMESIS version
+  - type: input
+    id: region
+    attributes:
+      label: Region now
+      placeholder: ME
+  - type: input
+    id: languages
+    attributes:
+      label: Languages
+  - type: input
+    id: maps
+    attributes:
+      label: Maps in use
+      placeholder: MES
+  - type: input
+    id: slot
+    attributes:
+      label: Map slot
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Paste the log the PC app copied (Ctrl+V). Please do not attach the whole gen5w-logs folder.
+      render: text

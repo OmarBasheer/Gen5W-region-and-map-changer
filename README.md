@@ -14,7 +14,7 @@ prepares the USB drive.
 | Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
 | Map installation | Worked on the same two models with version 0.4.4, as reported from the cars |
 | Going back with "Restore the previous maps" | Tested against a simulated unit only |
-| Cars other than CN7N and CN7N PE | Never run |
+| Other cars | See [the list of cars](CARS.md); please [report yours](#report-your-car) |
 | Windows app | Used on a real PC to download the maps and write the USB drive |
 
 - Use at your own risk. A wrong region or map set can disable features or leave navigation unusable.
@@ -68,6 +68,20 @@ were found one folder deeper (`/storage/navi2/navi`); the installer accepts both
 - The kit cannot tell whether navigation opens after the restart. If it does not, use Restore.
 - Slot 1 has been seen in use on a CN7N PE only.
 
+## Report your car
+Working or not, a report helps to support more cars. It is public and needs a free GitHub account.
+1. In the car, restart after the install, check that navigation opens, then bring the USB drive back to the PC.
+2. In the Windows app, choose the drive and press **Report a result**. It shows what will be shared: car code, firmware,
+   versions, region, languages, maps and the lines about the install. It leaves out your other installed packages.
+3. Press "Copy the log and open the form", choose how it went, paste the log in the last box and submit.
+
+Without the Windows app: `python3 pc/report.py <USB drive>`, or fill in the
+[form](https://github.com/OmarBasheer/Gen5W-region-and-map-changer/issues/new?template=car-report.yml) by hand from the
+first screen of Region Kit. Never post your VIN, or the whole `gen5w-logs` or `gen5w-diagnose` folder.
+
+For the maintainer: check the report, then set the label `car-confirmed` on it. That proposes a pull request which adds
+the car to `cars.json`, [CARS.md](CARS.md) and Region Kit's list of tested cars. Region Kit shows it from the next release.
+
 ## Undo and recovery
 - In Region Kit: "Undo region and language changes" or "Restore the previous maps".
 - Unit misbehaves after a region change: copy the `recovery/` files to the root of an empty drive and plug it in.
@@ -92,6 +106,7 @@ released package before installing it.
 - `app/` wizard and installer (Java; root work runs through `nemesis root`)
 - `package/NEMESIS.data` package descriptor
 - `pc/` Windows app and USB builder, `recovery/` emergency stick, `diagnose/` log capture stick, `tests/`
+- `cars.json`, `tools/cars.py` list of cars the kit has worked on, and how reports are added to it
 - `releases/` ready-made zips
 
 Ideas for the map steps come from abdullahO2/Gen5W-Map-Converter and for region and language from

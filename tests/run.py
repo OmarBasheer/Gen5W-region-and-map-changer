@@ -162,6 +162,8 @@ elif a[0] == "download":
         print("OK pinned nudl release")
     print("OK one-step tool")
 
+    subprocess.run([sys.executable, ROOT / "tests/reports.py"], check=True)
+
     classes = tmp / "classes"
     core = sorted((ROOT / "app/src/com/gen5w/regionkit/core").glob("*.java"))
     subprocess.run(["javac", "-nowarn", "-d", classes, *core, ROOT / "tests/java/CoreTest.java"], check=True)
