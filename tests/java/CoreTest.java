@@ -290,7 +290,7 @@ public class CoreTest {
         Files2.writeText(new File(pe.navi2, "BIN.md5"), "sums");
         Files2.writeText(pe.slotFile, "1");
         check(Arrays.toString(Car.mapCodes(pe)).equals("[KOR]"), "maps found one folder down");
-        check(Car.support(pe, true) == Car.Support.UNTESTED, "PE is untested, not blocked");
+        check(Car.support(pe, true) == Car.Support.VERIFIED, "PE is verified");
         check(cli(pe, peUsb, "probe") == 0, "probe runs on PE");
 
         // The wizard cannot read the drive itself, so the probe hands it the manifests.

@@ -53,5 +53,5 @@ jobs:
             gh release upload "$version" dist/Gen5W-Map-App.exe --clobber
           else
             gh release create "$version" dist/Gen5W-Map-App.exe --title "$version" --target "$GITHUB_SHA" \
-              --notes "**Still being tested. Do not use this on your car yet.** Map installation has never run on real hardware."
+              --notes "**Use at your own risk.** Region change and map installation have worked on two cars so far, a CN7N and a CN7N PE. No other car has been tried."
           fi

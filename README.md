@@ -1,9 +1,8 @@
 # Gen5W region & map changer
 
 > [!WARNING]
-> **Still being tested. Do not use this on your car yet.** Map installation has never run on real hardware, and a
-> failure could leave your head unit's navigation or other features unusable. The code and releases are public for
-> development only.
+> **Use at your own risk.** Region change and map installation have worked on two cars so far, a CN7N and a CN7N PE.
+> No other car has been tried. A failure could leave your head unit's navigation or other features unusable.
 
 A NEMESIS package ("Gen5W Region Kit") for Hyundai/Kia/Genesis Gen5W (S5W_M, Android) head units. It changes the
 system region and language list, and installs another region's offline maps. A PC tool downloads the maps and
@@ -13,10 +12,10 @@ prepares the USB drive.
 | What | Status |
 |---|---|
 | Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
-| Version 0.4.4 (current car app) | Tested against a simulated unit only |
-| **Map installation** | **Never run on real hardware** |
+| Map installation | Worked on the same two models with version 0.4.4, as reported from the cars |
+| Going back with "Restore the previous maps" | Tested against a simulated unit only |
 | Cars other than CN7N and CN7N PE | Never run |
-| Windows app | Self-test on a build server; not yet used on a real PC |
+| Windows app | Used on a real PC to download the maps and write the USB drive |
 
 - Use at your own risk. A wrong region or map set can disable features or leave navigation unusable.
 - Installing maps erases saved destinations and navigation settings. Keep the map backup on.
@@ -40,7 +39,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.4.4.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.5.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.
@@ -79,7 +78,7 @@ were found one folder deeper (`/storage/navi2/navi`); the installer accepts both
   Map sets built by hand without `--cars` make the wizard ask you to type INSTALL.
 - Region codes other than ME and KR.
 - Whether your firmware has translations for an added language.
-- Whether new maps need activation, and the map layout on your unit.
+- The map layout on models other than CN7N and CN7N PE.
 - Europe, Russia and Turkey downloads: nudl did not list them. Europe and Australia units appear to run Linux
   (S5W_L), which NEMESIS does not support.
 
