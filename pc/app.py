@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
 from unittest import mock
@@ -20,6 +21,7 @@ from unittest import mock
 import drive_picker
 import make_map_usb as kit
 import prepare_usb
+import report
 from prepare_usb import Stop
 
 MAP_CODES = {"US": "USA", "ME": "MES", "KR": "KOR", "CA": "CAN", "IN": "IND", "ID": "IDN", "JP": "JPN",
@@ -146,6 +148,7 @@ class App:
         self.start.pack(side="left", padx=4)
         self.stop = ttk.Button(buttons, text="Cancel download", command=self.cancel, state="disabled")
         self.stop.pack(side="left", padx=4)
+        ttk.Button(buttons, text="Report a result", command=self.report_result).pack(side="left", padx=4)
         self.status = ttk.Label(frame, text="")
         self.status.grid(row=6, column=0, columnspan=2, sticky="w")
         self.bar = ttk.Progressbar(frame, maximum=100)
@@ -348,6 +351,43 @@ class App:
         self.in_background(lambda: kit.list_models(self.get_nudl(), brand, region, **QUIET),
                            self.show_models)
 
+    def report_result(self):
+        """Shows what a report would say, then opens the form on GitHub. Nothing is sent from here."""
+        index = self.drive.current()
+        if not 0 <= index < len(self.drives):
+            messagebox.showinfo("Report a result", "Plug in the USB drive you used in the car, press Refresh "
+                                "and choose it under 'USB drive'.", parent=self.root)
+            return
+        try:
+            info, lines = report.read(self.drives[index]["path"])
+        except (Stop, OSError) as e:
+            messagebox.showinfo("Report a result", str(e), parent=self.root)
+            return
+        window = tk.Toplevel(self.root)
+        window.title("Report a result")
+        frame = ttk.Frame(window, padding=14)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, wraplength=700, justify="left", text=(
+            "Working or not, your result helps to support more cars. The report is public on GitHub and needs a free "
+            "GitHub account. It will contain only these details and the log below. Other installed packages are left "
+            "out. You can remove anything from the log here before you continue.\n\n"
+            + "\n".join(f"{key.replace('_', ' ')}: {value}" for key, value in info.items()))).pack(anchor="w")
+        box = tk.Text(frame, height=14, width=100, wrap="word")
+        box.insert("1.0", "\n".join(lines))
+        box.pack(fill="both", expand=True, pady=8)
+
+        def open_form():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(box.get("1.0", "end").strip())
+            opened = webbrowser.open(report.url(info))
+            hint = ("The log is copied. In the form, choose how it went, click the last box (Log), press Ctrl+V, "
+                    "then submit. Keep this app open until you have pasted.")
+            if not opened:
+                hint = f"No browser opened. Go to {report.NEW_ISSUE}?template=car-report.yml\n\n" + hint
+            messagebox.showinfo("Report a result", hint, parent=window)
+
+        ttk.Button(frame, text="Copy the log and open the form", command=open_form).pack()
+
     def on_start(self):
         saved = self.saved[self.source.current() - 1] if self.source.current() > 0 else None
         stick = None
@@ -421,7 +461,8 @@ class App:
         self.refresh_saved()
         if stick:
             message = (f"The drive {stick} is ready. Eject it safely.\n\nIn the car: park, engine on, plug it in, "
-                       "accept the install, open Gen5W Region Kit and press Apply.")
+                       "accept the install, open Gen5W Region Kit and press Apply.\n\nAfterwards, plug the drive in here "
+                       "again and press 'Report a result', so that more cars can be listed.")
         else:
             message = "The maps are saved on this PC. Plug in a USB drive later and choose them under 'Maps'."
         self.status["text"] = "Done."

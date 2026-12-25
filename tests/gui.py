@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Drives the PC app end to end with a stand-in nudl. Needs tkinter and a display (xvfb-run)."""
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -63,7 +64,6 @@ elif a[0] == "download":
             root.update()
             time.sleep(0.5)
             root.update()
-            import subprocess
             subprocess.run(["import", "-window", "root", sys.argv[-1]], check=False)
         app.on_start()
         wait()
@@ -72,5 +72,23 @@ elif a[0] == "download":
     assert "# cars=CN7N\n" in (stick / "maps/USA/manifest.tsv").read_text()
     assert (stick / "NEMESIS.data").is_file()
     assert len(app.saved) == 1 and len(app.source["values"]) == 2
+
+    # Report: the form opens with the car filled in and the log, as edited by the user, on the clipboard.
+    (stick / "gen5w-logs/20260101-000000.log").write_text(
+        "2026-01-01 00:00:00 [INFO] [probe] car code=[CN7N]\n2026-01-01 00:00:01 [INFO] [end] maps-install OK\n")
+    opened = []
+    with mock.patch.object(gui.messagebox, "showinfo", lambda t, m, **k: shown.append(m)), \
+         mock.patch.object(gui.webbrowser, "open", lambda link: opened.append(link) or True):
+        app.report_result()
+        root.update()
+        window = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel))
+        frame = window.winfo_children()[0]
+        if "--screenshot" in sys.argv:
+            time.sleep(0.5)
+            root.update()
+            subprocess.run(["import", "-window", "root", "report-" + sys.argv[-1]], check=False)
+        next(w for w in frame.winfo_children() if w.winfo_class() == "TButton").invoke()
+    assert "car_code=CN7N" in opened[0] and "Ctrl+V" in shown[-1]
+    assert root.clipboard_get().endswith("[INFO] [end] maps-install OK")
     root.destroy()
 print("OK PC app")
