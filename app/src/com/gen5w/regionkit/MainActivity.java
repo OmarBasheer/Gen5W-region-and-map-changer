@@ -348,7 +348,7 @@ public class MainActivity extends Activity {
         final RadioGroup g = group();
         String wanted = Regions.mapCode(doLang ? newRegion : region);
         for (String p : packs) radio(g, p, p, p.equals(mapCode.length() > 0 ? mapCode : wanted));
-        // Map installation is unproven, so there is no way to switch the backup off.
+        // A failed install must always leave a way back, so this cannot be switched off.
         check(getString(R.string.backup), true).setEnabled(false);
         button(R.string.next, new Runnable() {
             public void run() {

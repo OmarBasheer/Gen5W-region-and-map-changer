@@ -40,8 +40,8 @@
     <string name="running">A map job is already running. You can leave this screen; it carries on. Keep the engine running and the USB drive inserted, and do not restart.</string>
     <string name="done">Finished. Restart to apply.</string>
     <string name="failed">Stopped. See the log below and in gen5w-logs on the USB drive.</string>
-    <string name="level_verified">Car %s: region change has been tested on this car. Map installation has not been tested on any car yet.</string>
-    <string name="level_untested">Car %s: NOT TESTED on this car. Continue at your own risk. Maps are always backed up first.</string>
+    <string name="level_verified">Car %s: region change and map installation have worked on this model. Continue at your own risk.</string>
+    <string name="level_untested">Car %s: NOT TESTED on this car. Continue at your own risk. The current maps are kept or backed up first.</string>
     <string name="level_blocked">Car %s: the map layout or navigation app is not recognised, so map installation is off.</string>
     <string name="wrong_car">These maps are for %1$s, not for this car (%2$s).</string>
     <string name="unknown_car">It cannot be checked that these maps fit this car. To continue anyway, type INSTALL below.</string>
