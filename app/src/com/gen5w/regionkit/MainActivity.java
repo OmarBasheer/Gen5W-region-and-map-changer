@@ -19,6 +19,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.gen5w.regionkit.core.Car;
+import com.gen5w.regionkit.core.Cli;
 import com.gen5w.regionkit.core.Env;
 import com.gen5w.regionkit.core.LocalePackage;
 import com.gen5w.regionkit.core.Log;
@@ -50,6 +51,7 @@ public class MainActivity extends Activity {
     private Log log;
 
     private File usb;
+    private File sets; // copies of the map set manifests on the drive, made by the root side
     private String region = "", currentLangs = "";
     private final Map<String, Integer> available = new TreeMap<String, Integer>();
 
@@ -64,12 +66,14 @@ public class MainActivity extends Activity {
     private LinearLayout page, buttons;
     private Runnable back;
     private volatile boolean busy;
+    private volatile boolean otherJob; // the last root command found another map job running
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         log = new Log(new File(getFilesDir(), session + "-app.log"));
+        sets = new File(getFilesDir(), "drive");
         catchCrashes();
         log.info("screen", "created");
 
@@ -138,8 +142,17 @@ public class MainActivity extends Activity {
                 usb = findUsb();
                 region = env.prop("ro.product.locale.region");
                 currentLangs = env.prop("persist.sys.language_list");
+                otherJob = false;
+                root("maps-status");
+                if (otherJob) {
+                    ui.post(new Runnable() {
+                        public void run() { showRunning(); }
+                    });
+                    return;
+                }
                 scanLanguages();
-                root("probe");
+                root("probe " + sets.getPath());
+                log.info("screen", "map sets on " + usb + ": " + MapInstaller.packs(sets));
                 log.info("screen", "check finished, drawing results");
                 ui.post(new Runnable() {
                     public void run() {
@@ -168,7 +181,7 @@ public class MainActivity extends Activity {
                 env.prop("ro.build.display.id"), region, currentLangs,
                 nations == null ? none : Arrays.toString(nations),
                 usb == null ? none : usb.getPath(),
-                usb == null ? none : String.valueOf(MapInstaller.packs(usb))));
+                usb == null ? none : String.valueOf(MapInstaller.packs(sets)), version()));
         carCodes = Car.codes(env);
         support = Car.support(env, naviInstalled());
         String car = carCodes.isEmpty() ? none : carCodes.get(0);
@@ -195,12 +208,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Tells a rebuilt map set from the one already installed. */
-    private String stampOf(String pack) {
-        File m = new File(usb, "maps/" + pack + "/" + Manifest.NAME);
-        return pack + ":" + m.length() + ":" + m.lastModified();
-    }
-
     /**
      * The drive holds one map set that fits this car and has not been installed yet: fill in every
      * choice from it, so that one Apply does the lot. Anything unclear goes to the step by step wizard.
@@ -208,17 +215,17 @@ public class MainActivity extends Activity {
     private boolean quickPlan() {
         if (usb == null) return false;
         if (support == Car.Support.BLOCKED && !new MapInstaller(env, log).interrupted()) return false;
-        List<String> packs = MapInstaller.packs(usb);
+        List<String> packs = MapInstaller.packs(sets);
         if (packs.size() != 1) return false;
         String pack = packs.get(0);
-        if (stampOf(pack).equals(getPreferences(0).getString("installed", ""))) return false;
+        if (new MapInstaller(env, log).installed(sets, pack)) return false;
         String target = Regions.region(pack);
         if (target.length() == 0) return false;
         Set<String> keep = new LinkedHashSet<String>();
         for (String l : currentLangs.split(",")) if (l.trim().length() > 0) keep.add(l.trim());
         try {
             carMatch = Car.match(carCodes,
-                    Manifest.read(new File(usb, "maps/" + pack + "/" + Manifest.NAME)).cars);
+                    Manifest.read(new File(sets, "maps/" + pack + "/" + Manifest.NAME)).cars);
             if (!target.equals(region)) LocalePackage.languageList(new ArrayList<String>(keep));
         } catch (IOException e) {
             log.warn("screen", "map set unreadable: " + e.getMessage());
@@ -333,7 +340,7 @@ public class MainActivity extends Activity {
                 else stepTask();
             }
         });
-        List<String> packs = MapInstaller.packs(usb);
+        List<String> packs = MapInstaller.packs(sets);
         if (packs.isEmpty()) {
             text(getString(R.string.no_maps));
             return;
@@ -352,7 +359,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 try {
-                    List<String> cars = Manifest.read(new File(usb, "maps/" + mapCode + "/" + Manifest.NAME)).cars;
+                    List<String> cars = Manifest.read(new File(sets, "maps/" + mapCode + "/" + Manifest.NAME)).cars;
                     carMatch = Car.match(carCodes, cars);
                     if (carMatch == Car.Match.NO) {
                         alert(getString(R.string.wrong_car, String.valueOf(cars), String.valueOf(carCodes)));
@@ -410,11 +417,7 @@ public class MainActivity extends Activity {
                     public boolean run() {
                         if (doLang && !applyLocale()) return false;
                         if (!doMaps) return true;
-                        if (!root("maps-install " + mapCode + (backup ? " backup" : " no-backup") + accept)) {
-                            return false;
-                        }
-                        getPreferences(0).edit().putString("installed", stampOf(mapCode)).commit();
-                        return true;
+                        return root("maps-install " + mapCode + (backup ? " backup" : " no-backup") + accept);
                     }
                 });
             }
@@ -430,11 +433,7 @@ public class MainActivity extends Activity {
                     public void onClick(DialogInterface d, int which) {
                         runJob(new Job() {
                             public boolean run() {
-                                if (maps) {
-                                    if (!root("maps-restore")) return false;
-                                    getPreferences(0).edit().remove("installed").commit();
-                                    return true;
-                                }
+                                if (maps) return root("maps-restore");
                                 if (!root("lang-undo")) return false;
                                 if (!env.run(NEMESIS, "pkg-list").out.contains("\n" + LocalePackage.ID + "|")
                                         && !env.run(NEMESIS, "pkg-list").out.startsWith(LocalePackage.ID + "|")) {
@@ -457,6 +456,7 @@ public class MainActivity extends Activity {
     private void runJob(final Job job) {
         begin(R.string.working, null);
         busy = true;
+        otherJob = false;
         final TextView out = text("");
         out.setTextSize(16);
         final Runnable tail = new Runnable() {
@@ -481,22 +481,80 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() {
                     public void run() {
                         busy = false;
+                        if (otherJob) {
+                            showRunning();
+                            return;
+                        }
                         String details = tail(new File(env.logDir, session + ".log"))
                                 + tail(new File(getFilesDir(), session + "-app.log"));
                         begin(done ? R.string.done : R.string.failed, null);
                         if (!done && doMaps && quick) text(getString(R.string.quick_retry));
                         text(details).setTextSize(16);
-                        if (done || (doMaps && quick)) button(R.string.reboot, new Runnable() {
-                            public void run() {
-                                new Thread() {
-                                    @Override
-                                    public void run() { nemesis("reboot"); }
-                                }.start();
-                            }
-                        });
-                        button(R.string.close, new Runnable() {
-                            public void run() { finish(); }
-                        });
+                        if (done || (doMaps && quick)) rebootButton();
+                        closeButton();
+                    }
+                });
+            }
+        }.start();
+    }
+
+    private void rebootButton() {
+        button(R.string.reboot, new Runnable() {
+            public void run() {
+                new Thread() {
+                    @Override
+                    public void run() { nemesis("reboot"); }
+                }.start();
+            }
+        });
+    }
+
+    private void closeButton() {
+        button(R.string.close, new Runnable() {
+            public void run() { finish(); }
+        });
+    }
+
+    /** Follows a map job that an earlier window started; it keeps running when the window is left. */
+    private void showRunning() {
+        log.info("screen", "following a running map job");
+        saveAppLog();
+        begin(R.string.working, null);
+        text(getString(R.string.running));
+        final TextView out = text("");
+        out.setTextSize(16);
+        closeButton();
+        new Thread() {
+            @Override
+            public void run() {
+                Boolean ok = null;
+                for (int i = 1; ok == null && !isFinishing(); i++) {
+                    File file = Cli.jobLog(env);
+                    final String all = file == null ? "" : tail(file, 64000);
+                    ok = Cli.outcome(all);
+                    // A job that was killed never writes its end, so ask for the lock now and then.
+                    if (ok == null && i % 60 == 0) {
+                        otherJob = false;
+                        root("maps-status");
+                        if (!otherJob) ok = false;
+                    }
+                    ui.post(new Runnable() {
+                        public void run() { out.setText(all.substring(Math.max(0, all.length() - 2000))); }
+                    });
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+                if (ok == null) return;
+                final boolean done = ok;
+                ui.post(new Runnable() {
+                    public void run() {
+                        begin(done ? R.string.done : R.string.failed, null);
+                        text(String.valueOf(out.getText())).setTextSize(16);
+                        if (done) rebootButton();
+                        closeButton();
                     }
                 });
             }
@@ -565,6 +623,10 @@ public class MainActivity extends Activity {
         }
         Env.Result r = env.run(NEMESIS, "root", "-c", line);
         log.info("root", command + " rc=" + r.code);
+        if (r.code == Cli.BUSY) {
+            otherJob = true;
+            return false;
+        }
         if (r.code != 0) log.error("root", r.out.trim());
         return r.code == 0;
     }
@@ -574,6 +636,14 @@ public class MainActivity extends Activity {
         // The app may not be allowed to write the stick; root can.
         env.run(NEMESIS, "root", "-c", "cat " + new File(getFilesDir(), session + "-app.log").getAbsolutePath()
                 + " > " + usb.getPath() + "/gen5w-logs/" + session + "-app.log");
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "?";
+        }
     }
 
     private boolean naviInstalled() {
@@ -630,10 +700,14 @@ public class MainActivity extends Activity {
     }
 
     private static String tail(File f) {
+        return tail(f, 4000);
+    }
+
+    private static String tail(File f, int bytes) {
         try {
             RandomAccessFile r = new RandomAccessFile(f, "r");
             try {
-                long start = Math.max(0, r.length() - 4000);
+                long start = Math.max(0, r.length() - bytes);
                 r.seek(start);
                 byte[] b = new byte[(int) (r.length() - start)];
                 r.readFully(b);
