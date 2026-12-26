@@ -1,7 +1,7 @@
 # Gen5W region & map changer
 
 > [!WARNING]
-> **Use at your own risk.** Region change and map installation have worked on two cars so far, a CN7N and a CN7N PE.
+> **Use at your own risk.** Region change and map installation have worked on three cars so far, a CN7N, a CN7N23 and a CN7N PE.
 > No other car has been tried. A failure could leave your head unit's navigation or other features unusable.
 
 A NEMESIS package ("Gen5W Region Kit") for Hyundai/Kia/Genesis Gen5W (S5W_M, Android) head units. It changes the
@@ -12,9 +12,9 @@ prepares the USB drive.
 | What | Status |
 |---|---|
 | Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
-| Map installation | Worked on the same two models with version 0.4.4, as reported from the cars |
+| Map installation | Worked on the same two models with version 0.4.4 and on a CN7N23 (US firmware) with 0.4.6, as reported from the cars |
 | Going back with "Restore the previous maps" | Tested against a simulated unit only |
-| Cars other than CN7N and CN7N PE | Never run |
+| Cars other than CN7N, CN7N23 and CN7N PE | Never run |
 | Windows app | Used on a real PC to download the maps and write the USB drive |
 
 - Use at your own risk. A wrong region or map set can disable features or leave navigation unusable.
@@ -39,7 +39,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.4.5.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.6.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.
@@ -53,6 +53,12 @@ Newer cars (CN7 PE, Ioniq 6, Niro SG2 2025 and others) get `G5W_*.enc` updates t
 PC tool downloads the same maps from another model of the same brand and region, and uses them only if the map version
 and the navigation program version are the ones in the car's own update. Nothing is decrypted. On a CN7N PE the maps
 were found one folder deeper (`/storage/navi2/navi`); the installer accepts both layouts.
+
+US and Canadian maps name their folder `Data/Nation/NA` instead of `DATA/NATION/<code>`. Versions before 0.4.6 did not
+recognise it and turned map installation off on units with their original US maps.
+
+The 2023 Elantra N (`CN7N23`) is not in the Middle East list. It takes the 2022 Elantra N (`CN7N`) maps: in the US the
+two cars get the same update files, and Canada lists them as one model. This worked in a real CN7N23 with 0.4.6.
 
 ## Map safety
 - The unit has two map slots, and `/oem_data/map_index.cfg` says which one is in use (0 = `/storage/navi`,

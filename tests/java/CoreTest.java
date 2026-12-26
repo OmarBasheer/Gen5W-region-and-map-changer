@@ -346,6 +346,32 @@ public class CoreTest {
         check(!pe.commands.toString().contains("ln, -s") && !pe.commands.toString().contains("ln -s"),
                 "no link over a real folder");
 
+        // CN7N23 with its original US maps: Data/Nation in slot 0, one folder down, as in Hyundai's US update.
+        File us = temp();
+        copyTree(template, us);
+        Unit n23 = new Unit(temp());
+        n23.targetDir = "/system/onebin/cn7n23_us";
+        n23.product = "CN7N23.USA.0000.V016.010.260903";
+        Files2.clear(n23.navi);
+        n23.navi2.mkdirs();
+        Files2.writeText(new File(n23.navi, "navi/Data/Common/readme.txt"), "x");
+        check(!Car.knownMapLayout(n23), "no nation folder, unknown layout");
+        Files2.writeText(new File(n23.navi, "navi/Data/Nation/NA/Map/VIT_NA.hafp"), "us maps");
+        Files2.writeText(new File(n23.navi, "navi/BIN/active.bin"), "active");
+        check(Arrays.toString(Car.mapCodes(n23)).equals("[NA]"), "US maps are recognised");
+        check(Car.support(n23, true) == Car.Support.UNTESTED, "map install is on, as untested");
+        check(cli(n23, us, "maps-install", "MES", "backup") == 0, "CN7N maps install on CN7N23");
+        check(read(n23.slotFile).equals("1") && Arrays.toString(Car.mapCodes(n23)).equals("[MES]"), "new maps in use");
+        check(read(new File(n23.navi, "navi/Data/Nation/NA/Map/VIT_NA.hafp")).equals("us maps"), "US maps untouched");
+        n23.region = "US";
+        check(cli(n23, us, "maps-restore") == 0 && Arrays.toString(Car.mapCodes(n23)).equals("[NA]"), "US maps back");
+        check(!read(new File(n23.logDir, "t1.log")).contains("do not match the current region"), "US maps suit region US");
+        List<String> u23 = Arrays.asList("CN7N23");
+        check(Car.matchMaps(u23, Arrays.asList("CN7NPE")) == Car.Match.YES, "CN7NPE sets hold the same maps");
+        check(Car.matchMaps(u23, Arrays.asList("NX4")) == Car.Match.NO, "another car's maps are still refused");
+        check(Car.matchMaps(Arrays.asList("NX423"), Arrays.asList("NX4")) == Car.Match.NO, "no guessing for other cars");
+        check(Car.match(u23, Arrays.asList("CN7NPE")) == Car.Match.NO, "backups need the same car");
+
         // A backup from another car is never restored.
         Unit other = new Unit(temp());
         other.product = "NEEV.USA";
