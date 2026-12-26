@@ -202,7 +202,7 @@ class App:
         return None
 
     def show_models(self, rows):
-        car = self.car_from_drive()
+        car = kit.listed_as(self.car_from_drive(), rows)
         # One entry per model ID; this car's models first when a log on the drive names the car.
         by_model = {}
         for r in rows:
@@ -373,7 +373,7 @@ class App:
         car = kit.from_car_logs(stick).get("car") if stick else None
         if stick:
             text = drive_picker.summary(stick, region)
-            if car and cars and car not in cars:
+            if car and cars and not kit.fits(car, cars):
                 text += (f"\n\nWarning: these maps are for {', '.join(cars)} but your car is {car}. "
                          "The car app will refuse to install them.")
         else:

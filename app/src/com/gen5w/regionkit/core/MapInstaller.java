@@ -260,7 +260,7 @@ public final class MapInstaller {
             throw new Refused("navigation app " + Car.NAVI_APP + " is not installed");
         }
         List<String> unit = Car.codes(env);
-        Car.Match match = Car.match(unit, m.cars);
+        Car.Match match = Car.matchMaps(unit, m.cars);
         log.info("maps.check", "unit car " + unit + ", map set cars " + m.cars + ": " + match);
         if (match == Car.Match.NO) {
             throw new Refused("these maps are for " + m.cars + ", not for this car " + unit);
@@ -321,7 +321,10 @@ public final class MapInstaller {
     private void warnRegion(Manifest backup) {
         String code = Regions.mapCode(env.prop("ro.product.locale.region"));
         for (String rel : backup.files.keySet()) {
-            if (rel.startsWith("DATA/NATION/" + code + "/") || rel.startsWith("navi/DATA/NATION/" + code + "/")) return;
+            String path = rel.startsWith("navi/") ? rel.substring(5) : rel;
+            if (path.startsWith("DATA/NATION/" + code + "/")) return;
+            // US and Canada share one map set.
+            if ((code.equals("USA") || code.equals("CAN")) && path.startsWith("Data/Nation/NA/")) return;
         }
         log.warn("maps.restore", "these maps do not match the current region; also use "
                 + "\"Undo region and language changes\"");

@@ -39,7 +39,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.4.5.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.6.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.
@@ -53,6 +53,12 @@ Newer cars (CN7 PE, Ioniq 6, Niro SG2 2025 and others) get `G5W_*.enc` updates t
 PC tool downloads the same maps from another model of the same brand and region, and uses them only if the map version
 and the navigation program version are the ones in the car's own update. Nothing is decrypted. On a CN7N PE the maps
 were found one folder deeper (`/storage/navi2/navi`); the installer accepts both layouts.
+
+US and Canadian maps name their folder `Data/Nation/NA` instead of `DATA/NATION/<code>`. Versions before 0.4.6 did not
+recognise it and turned map installation off on units with their original US maps.
+
+The 2023 Elantra N (`CN7N23`) is not in the Middle East list. It takes the 2022 Elantra N (`CN7N`) maps: in the US the
+two cars get the same update files, and Canada lists them as one model. Not yet tried in a car.
 
 ## Map safety
 - The unit has two map slots, and `/oem_data/map_index.cfg` says which one is in use (0 = `/storage/navi`,

@@ -224,7 +224,7 @@ public class MainActivity extends Activity {
         Set<String> keep = new LinkedHashSet<String>();
         for (String l : currentLangs.split(",")) if (l.trim().length() > 0) keep.add(l.trim());
         try {
-            carMatch = Car.match(carCodes,
+            carMatch = Car.matchMaps(carCodes,
                     Manifest.read(new File(sets, "maps/" + pack + "/" + Manifest.NAME)).cars);
             if (!target.equals(region)) LocalePackage.languageList(new ArrayList<String>(keep));
         } catch (IOException e) {
@@ -360,7 +360,7 @@ public class MainActivity extends Activity {
                 }
                 try {
                     List<String> cars = Manifest.read(new File(sets, "maps/" + mapCode + "/" + Manifest.NAME)).cars;
-                    carMatch = Car.match(carCodes, cars);
+                    carMatch = Car.matchMaps(carCodes, cars);
                     if (carMatch == Car.Match.NO) {
                         alert(getString(R.string.wrong_car, String.valueOf(cars), String.valueOf(carCodes)));
                         return;
