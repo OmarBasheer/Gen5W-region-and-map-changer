@@ -39,7 +39,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.4.6.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.7.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.

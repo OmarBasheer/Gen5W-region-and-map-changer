@@ -359,7 +359,7 @@ public class CoreTest {
         Files2.writeText(new File(n23.navi, "navi/Data/Nation/NA/Map/VIT_NA.hafp"), "us maps");
         Files2.writeText(new File(n23.navi, "navi/BIN/active.bin"), "active");
         check(Arrays.toString(Car.mapCodes(n23)).equals("[NA]"), "US maps are recognised");
-        check(Car.support(n23, true) == Car.Support.UNTESTED, "map install is on, as untested");
+        check(Car.support(n23, true) == Car.Support.VERIFIED, "map install is on, CN7N23 is verified");
         check(cli(n23, us, "maps-install", "MES", "backup") == 0, "CN7N maps install on CN7N23");
         check(read(n23.slotFile).equals("1") && Arrays.toString(Car.mapCodes(n23)).equals("[MES]"), "new maps in use");
         check(read(new File(n23.navi, "navi/Data/Nation/NA/Map/VIT_NA.hafp")).equals("us maps"), "US maps untouched");
