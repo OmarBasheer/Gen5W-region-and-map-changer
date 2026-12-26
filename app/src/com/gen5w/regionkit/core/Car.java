@@ -86,7 +86,8 @@ public final class Car {
     public static Support support(Env env, boolean naviInstalled) {
         if (!knownMapLayout(env) || !naviInstalled) return Support.BLOCKED;
         List<String> car = codes(env);
-        return car.contains("CN7N") || car.contains("CN7NPE") ? Support.VERIFIED : Support.UNTESTED;
+        return car.contains("CN7N") || car.contains("CN7N23") || car.contains("CN7NPE")
+                ? Support.VERIFIED : Support.UNTESTED;
     }
 
     /** Whether the map set was made for this car. UNKNOWN when either side cannot say. */
