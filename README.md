@@ -38,6 +38,16 @@ prepares the USB drive.
 If the region changes but the maps do not install, restart and open Region Kit again; it offers the maps.
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
+## Without the .exe: the guided kit
+Asks the same questions in a console window, from Python scripts you can read first.
+1. Download `gen5w-map-kit.zip` from [Releases](https://github.com/OmarBasheer/Gen5W-region-and-map-changer/releases/latest)
+   and extract all of it to a folder on the PC, not to the USB drive.
+2. Double-click `make_map_usb.bat`. It needs Python 3.10 or later and offers to install it if it is missing.
+3. Answer the questions: the USB drive, brand, region and car model. It downloads the maps and writes the drive.
+4. Continue in the car from step 3 above.
+
+It still downloads and runs `nudl.exe`, the map downloader by another author (see below).
+
 ## Region and languages only
 Unzip `releases/gen5w-usb-0.4.6.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
@@ -90,13 +100,15 @@ two cars get the same update files, and Canada lists them as one model. This wor
 
 ## Build and test
 `./build.sh` writes `dist/gen5w.regionkit.zip` (needs JDK, aapt, dalvik-exchange, zipalign, apksigner,
-Android platform 23). `python3 tests/run.py` tests the PC tool and installer logic against a fake unit; screens are
+Android platform 23). `python3 tools/make_kit.py` writes `dist/gen5w-map-kit.zip` and
+`python3 tests/kit.py` tests it. `python3 tests/run.py` tests the PC tool and installer logic against a fake unit; screens are
 not covered. The signing key is not in this repository, so your own build is signed differently: uninstall the
 released package before installing it.
 
 ## Layout
 - `app/` wizard and installer (Java; root work runs through `nemesis root`)
 - `package/NEMESIS.data` package descriptor
+- `make_map_usb.bat` starts the guided kit, `tools/` packs it
 - `pc/` Windows app and USB builder, `recovery/` emergency stick, `diagnose/` log capture stick, `tests/`
 - `releases/` ready-made zips
 

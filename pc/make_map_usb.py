@@ -396,12 +396,11 @@ def run(args, ui):
 
 
 def main():
-    here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--nudl", type=Path, help="use this nudl program instead of the pinned download")
     parser.add_argument("--work", type=Path, default=Path.home() / "gen5w-maps",
                         help="where downloads are kept (outside OneDrive)")
-    parser.add_argument("--package", type=Path, default=here.parent / "dist" / "gen5w.regionkit.zip")
+    parser.add_argument("--package", type=Path, default=prepare_usb.default_package())
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",

@@ -16,6 +16,13 @@ class Stop(Exception):
     pass
 
 
+def default_package():
+    """The car package: your own build if there is one, else the released one."""
+    root = Path(__file__).resolve().parent.parent
+    built = root / "dist" / "gen5w.regionkit.zip"
+    return built if built.is_file() else root / "releases" / "gen5w.regionkit.zip"
+
+
 def ask(question, default=None):
     hint = f" [{default}]" if default else ""
     answer = input(f"{question}{hint}: ").strip().strip('"').strip("'")
@@ -134,12 +141,11 @@ def build(stick, package, maps=None, replace=False, cars=(), want=None):
 
 
 def main():
-    here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--usb", type=Path, help="root of the USB drive")
     parser.add_argument("--maps", type=Path, help="folder with sw_backup.tar and navi_backup.tar1")
     parser.add_argument("--cars", default="", help="car codes the maps are for, e.g. CN7N (comma separated)")
-    parser.add_argument("--package", type=Path, default=here.parent / "dist" / "gen5w.regionkit.zip")
+    parser.add_argument("--package", type=Path, default=default_package())
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",
