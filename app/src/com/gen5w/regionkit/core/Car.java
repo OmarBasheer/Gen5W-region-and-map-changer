@@ -3,6 +3,7 @@ package com.gen5w.regionkit.core;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -100,16 +101,23 @@ public final class Car {
     }
 
     /**
-     * Like match, for a downloaded map set: some cars are not listed in every region, but take the same maps
-     * as one that is. The 2023 Elantra N (CN7N23) has no Middle East entry; its US update is file for file the
-     * 2022 one's (CN7N), and Canada lists the two as one model. A CN7NPE map set holds the CN7N maps, see
-     * map_source in pc/make_map_usb.py. Keep in step with SAME_MAPS there.
+     * Cars that take the same maps. In every region where Hyundai lists more than one of them, their updates hold
+     * the same map archives (same size and CRC32; the CN7NPE ones are encrypted, see map_source in
+     * pc/make_map_usb.py). Not every one is listed in every region: the 2023 models have no Middle East entry.
+     * Keep in step with SAME_MAPS in pc/make_map_usb.py.
      */
+    private static final List<String> SAME_MAPS = Arrays.asList(
+            "CN7N", "CN7N23", "CN7NPE", // Elantra N
+            "OSPE", "OSPE23", "OSNPE", "OSNPE23", "OSHPE", "OSHEV", "OSEV", "OSPEEV", "OSPEEV23"); // Kona
+
+    /** Like match, for a downloaded map set, which also fits the cars that take the same maps. */
     public static Match matchMaps(List<String> unit, List<String> mapSet) {
         List<String> accepted = new ArrayList<String>(unit);
-        if (unit.contains("CN7N23")) {
-            add(accepted, "CN7N");
-            add(accepted, "CN7NPE");
+        for (String c : unit) {
+            if (SAME_MAPS.contains(c)) {
+                accepted.addAll(SAME_MAPS);
+                break;
+            }
         }
         return match(accepted, mapSet);
     }

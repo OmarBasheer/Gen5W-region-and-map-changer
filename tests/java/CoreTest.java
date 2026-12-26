@@ -372,6 +372,28 @@ public class CoreTest {
         check(Car.matchMaps(Arrays.asList("NX423"), Arrays.asList("NX4")) == Car.Match.NO, "no guessing for other cars");
         check(Car.match(u23, Arrays.asList("CN7NPE")) == Car.Match.NO, "backups need the same car");
 
+        // Kona N with the US maps in slot 1 and slot 0 empty, as in the log of a real one.
+        File elantra = temp();
+        copyTree(template, elantra);
+        Unit kona = new Unit(temp());
+        kona.targetDir = "/system/onebin/osnpe_us";
+        kona.product = "OSNPE.USA.0000.V016.010.260903";
+        Files2.clear(kona.navi);
+        Files2.writeText(new File(kona.navi2, "navi/Data/Nation/NA/Map/VIT_NA.hafp"), "us maps");
+        Files2.writeText(new File(kona.navi2, "navi/BIN/active.bin"), "active");
+        Files2.writeText(kona.slotFile, "1");
+        check(Car.support(kona, true) == Car.Support.UNTESTED, "Kona: map install is on, as untested");
+        check(cli(kona, elantra, "maps-install", "MES", "backup") == 0, "CN7N maps install on a Kona N");
+        check(read(kona.slotFile).equals("0") && Arrays.toString(Car.mapCodes(kona)).equals("[MES]"), "Kona: new maps in use");
+        check(read(new File(kona.navi2, "navi/Data/Nation/NA/Map/VIT_NA.hafp")).equals("us maps"), "Kona: US maps untouched");
+        for (String[] pair : new String[][] {{"OS_PE23", "OS_PE"}, {"OSNPE23", "OSNPE"}, {"OSPEEV23", "OSPEEV"},
+                {"OSHEV", "OS_H_PE"}, {"OSEV", "CN7N"}}) {
+            check(Car.matchMaps(Arrays.asList(Car.normalise(pair[0])), Arrays.asList(pair[1])) == Car.Match.YES,
+                    pair[0] + " takes maps for " + pair[1]);
+        }
+        check(Car.matchMaps(Arrays.asList("OSNPE"), Arrays.asList("NX4")) == Car.Match.NO, "Kona: other maps refused");
+        check(Car.matchMaps(Arrays.asList("OS19"), Arrays.asList("OSPE")) == Car.Match.NO, "older Kona system refused");
+
         // A backup from another car is never restored.
         Unit other = new Unit(temp());
         other.product = "NEEV.USA";
