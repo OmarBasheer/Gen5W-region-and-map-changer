@@ -1,7 +1,7 @@
 # Gen5W region & map changer
 
 > [!WARNING]
-> **Use at your own risk.** Region change and map installation have worked on two cars so far, a CN7N and a CN7N PE.
+> **Use at your own risk.** Region change and map installation have worked on three cars so far, a CN7N, a CN7N23 and a CN7N PE.
 > No other car has been tried. A failure could leave your head unit's navigation or other features unusable.
 
 A NEMESIS package ("Gen5W Region Kit") for Hyundai/Kia/Genesis Gen5W (S5W_M, Android) head units. It changes the
@@ -12,9 +12,9 @@ prepares the USB drive.
 | What | Status |
 |---|---|
 | Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
-| Map installation | Worked on the same two models with version 0.4.4, as reported from the cars |
+| Map installation | Worked on the same two models with version 0.4.4 and on a CN7N23 (US firmware) with 0.4.6, as reported from the cars |
 | Going back with "Restore the previous maps" | Tested against a simulated unit only |
-| Cars other than CN7N and CN7N PE | Never run |
+| Cars other than CN7N, CN7N23 and CN7N PE | Never run |
 | Windows app | Used on a real PC to download the maps and write the USB drive |
 
 - Use at your own risk. A wrong region or map set can disable features or leave navigation unusable.
@@ -58,7 +58,7 @@ US and Canadian maps name their folder `Data/Nation/NA` instead of `DATA/NATION/
 recognise it and turned map installation off on units with their original US maps.
 
 The 2023 Elantra N (`CN7N23`) is not in the Middle East list. It takes the 2022 Elantra N (`CN7N`) maps: in the US the
-two cars get the same update files, and Canada lists them as one model. Not yet tried in a car.
+two cars get the same update files, and Canada lists them as one model. This worked in a real CN7N23 with 0.4.6.
 
 ## Map safety
 - The unit has two map slots, and `/oem_data/map_index.cfg` says which one is in use (0 = `/storage/navi`,
