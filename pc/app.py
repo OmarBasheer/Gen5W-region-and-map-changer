@@ -37,9 +37,7 @@ def bundled_package():
     """The car app zip: inside the .exe, or in the source tree."""
     if getattr(sys, "frozen", False):
         return Path(sys._MEIPASS) / "gen5w.regionkit.zip"
-    root = Path(__file__).resolve().parent.parent
-    built = root / "dist" / "gen5w.regionkit.zip"
-    return built if built.is_file() else root / "releases" / "gen5w.regionkit.zip"
+    return prepare_usb.default_package()
 
 
 class FileList:

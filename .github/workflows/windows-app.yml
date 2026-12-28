@@ -21,6 +21,11 @@ jobs:
           $p = Start-Process dist/Gen5W-Map-App.exe -ArgumentList --selftest -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "self test hung" }
           if ($p.ExitCode -ne 0) { throw "self test failed: $($p.ExitCode)" }
+      - name: Build and test the map kit
+        run: |
+          python tests/kit.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tools/make_kit.py
       - name: Show what nudl lists (checks the model parser against real output)
         shell: bash
         continue-on-error: true
@@ -41,7 +46,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Gen5W-Map-App
-          path: dist/Gen5W-Map-App.exe
+          path: |
+            dist/Gen5W-Map-App.exe
+            dist/gen5w-map-kit.zip
       - name: Publish the release
         if: github.ref == 'refs/heads/main'
         shell: bash
@@ -50,8 +57,8 @@ jobs:
         run: |
           version=v$(sed -n 's/^package-version=//p' package/NEMESIS.data | tr -d '\r')
           if gh release view "$version" >/dev/null 2>&1; then
-            gh release upload "$version" dist/Gen5W-Map-App.exe --clobber
+            gh release upload "$version" dist/Gen5W-Map-App.exe dist/gen5w-map-kit.zip --clobber
           else
-            gh release create "$version" dist/Gen5W-Map-App.exe --title "$version" --target "$GITHUB_SHA" \
+            gh release create "$version" dist/Gen5W-Map-App.exe dist/gen5w-map-kit.zip --title "$version" --target "$GITHUB_SHA" \
               --notes "**Use at your own risk.** Region change and map installation have worked on three cars so far, a CN7N, a CN7N23 and a CN7N PE. No other car has been tried."
           fi
