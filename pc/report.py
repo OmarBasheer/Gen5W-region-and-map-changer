@@ -30,7 +30,7 @@ STEPS = re.compile(r"maps\.\w+|lang(\.\w+)?|locale|start|end|crash|job")
 PROGRESS = re.compile(r"(checked|copied) \d+.*\(\d+%\)$")
 PRIVATE = [(re.compile(r"\b(?=[A-Z0-9]*\d)[A-HJ-NPR-Z0-9]{17}\b"), "[removed]"),  # shaped like a VIN
            (re.compile(r"\S+@\S+\.\w+"), "[removed]"),
-           (re.compile(r"-?\b\d{1,3}\.\d{4,}\b"), "[removed]")]  # shaped like a coordinate
+           (re.compile(r"-?\b\d{1,3}\.\d{4,}\b(?!\.\d)"), "[removed]")]  # shaped like a coordinate
 
 
 def clean(text):
