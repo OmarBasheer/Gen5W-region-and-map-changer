@@ -7,11 +7,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/** Which car this unit is, and how much of the kit has been proven on it. Detected, never looked up. */
+/** Which car this unit is, and how much of the kit has been proven on it. The car is detected, never looked up. */
 public final class Car {
     private Car() {}
 
     public static final String NAVI_APP = "com.mnsoft.navi";
+
+    /** Cars with a report that region change and maps worked. Written by tools/cars.py from cars.json. */
+    private static final List<String> WORKED = Arrays.asList("CN7N", "CN7N23", "CN7NPE");
 
     public enum Support { VERIFIED, UNTESTED, BLOCKED }
 
@@ -86,9 +89,8 @@ public final class Car {
 
     public static Support support(Env env, boolean naviInstalled) {
         if (!knownMapLayout(env) || !naviInstalled) return Support.BLOCKED;
-        List<String> car = codes(env);
-        return car.contains("CN7N") || car.contains("CN7N23") || car.contains("CN7NPE")
-                ? Support.VERIFIED : Support.UNTESTED;
+        for (String c : codes(env)) if (WORKED.contains(c)) return Support.VERIFIED;
+        return Support.UNTESTED;
     }
 
     /** Whether the map set was made for this car. UNKNOWN when either side cannot say. */
