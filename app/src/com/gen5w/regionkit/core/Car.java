@@ -14,7 +14,7 @@ public final class Car {
     public static final String NAVI_APP = "com.mnsoft.navi";
 
     /** Cars with a report that region change and maps worked. Written by tools/cars.py from cars.json. */
-    private static final List<String> WORKED = Arrays.asList("CN7N", "CN7NPE");
+    private static final List<String> WORKED = Arrays.asList("CN7N", "CN7N23", "CN7NPE");
 
     public enum Support { VERIFIED, UNTESTED, BLOCKED }
 
@@ -60,22 +60,26 @@ public final class Car {
     }
 
     /**
-     * The folder in a map partition that holds BIN and DATA: the partition itself, or "navi" inside it
-     * (seen on CN7NPE). Null if neither has any DATA/NATION.
+     * The folder in a map partition that names the maps' regions. It is in the partition itself, or in "navi"
+     * inside it (CN7NPE and US units). US and Canadian maps spell it Data/Nation, and the unit's file system
+     * tells upper from lower case. Null if there is none, or it is empty.
      */
-    public static File mapRoot(File partition) {
+    public static File nationFolder(File partition) {
         for (File root : new File[] {partition, new File(partition, "navi")}) {
-            String[] nations = new File(root, "DATA/NATION").list();
-            if (nations != null && nations.length > 0) return root;
+            for (String path : new String[] {"DATA/NATION", "Data/Nation"}) {
+                File nation = new File(root, path);
+                String[] codes = nation.list();
+                if (codes != null && codes.length > 0) return nation;
+            }
         }
         return null;
     }
 
-    /** The active maps' region codes, such as MES; null if there are none where the kit looks. */
+    /** The active maps' region codes, such as MES, or NA for US and Canada; null if there are none. */
     public static String[] mapCodes(Env env) {
         File maps = activeMaps(env);
-        File root = maps == null ? null : mapRoot(maps);
-        return root == null ? null : new File(root, "DATA/NATION").list();
+        File nation = maps == null ? null : nationFolder(maps);
+        return nation == null ? null : nation.list();
     }
 
     /** True if the active maps have a folder layout the map installer knows. */
@@ -96,5 +100,27 @@ public final class Car {
         if (unit.isEmpty() || mapSet.isEmpty()) return Match.UNKNOWN;
         for (String c : mapSet) if (unit.contains(normalise(c))) return Match.YES;
         return Match.NO;
+    }
+
+    /**
+     * Cars that take the same maps. In every region where Hyundai lists more than one of them, their updates hold
+     * the same map archives (same size and CRC32; the CN7NPE ones are encrypted, see map_source in
+     * pc/make_map_usb.py). Not every one is listed in every region: the 2023 models have no Middle East entry.
+     * Keep in step with SAME_MAPS in pc/make_map_usb.py.
+     */
+    private static final List<String> SAME_MAPS = Arrays.asList(
+            "CN7N", "CN7N23", "CN7NPE", // Elantra N
+            "OSPE", "OSPE23", "OSNPE", "OSNPE23", "OSHPE", "OSHEV", "OSEV", "OSPEEV", "OSPEEV23"); // Kona
+
+    /** Like match, for a downloaded map set, which also fits the cars that take the same maps. */
+    public static Match matchMaps(List<String> unit, List<String> mapSet) {
+        List<String> accepted = new ArrayList<String>(unit);
+        for (String c : unit) {
+            if (SAME_MAPS.contains(c)) {
+                accepted.addAll(SAME_MAPS);
+                break;
+            }
+        }
+        return match(accepted, mapSet);
     }
 }

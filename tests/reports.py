@@ -26,11 +26,13 @@ with tempfile.TemporaryDirectory() as tmp:
     (logs / "20261220-000000.log").write_text(  # the drive was in another car before
         T % (1, "INFO", "probe", "car code=[LX2PE]") + T % (2, "ERROR", "end", "failed: other car"))
     (logs / "20261225-005840.log").write_text(
-        T % (1, "INFO", "start", "probe") + T % (2, "INFO", "probe", "ro.build.product=CN7NPE.KOR.0000.V039.001.260902")
+        T % (0, "INFO", "start", "maps-status") + T % (0, "INFO", "maps.status", "no map job is running")
+        + T % (0, "INFO", "end", "maps-status OK") + T % (1, "INFO", "start", "probe")
+        + T % (2, "INFO", "probe", "ro.build.product=CN7NPE.KOR.0000.V039.001.260902")
         + T % (2, "INFO", "probe", "nemesis 1.17.4") + T % (2, "INFO", "probe", "packages:")
         + "one.ndash|NDash|0|application|0.4.6|Secret mod|\n"
         + "gen5w.regionkit|Gen5W Region Kit|0|application|0.4.4|Change region|\n"
-        + T % (3, "INFO", "probe", "car code=[CN7NPE]") + T % (3, "INFO", "probe", "map codes=[KOR]")
+        + T % (3, "INFO", "probe", "car code=[CN7NPE]") + T % (3, "INFO", "probe", "map codes=[NA]")
         + T % (4, "INFO", "end", "probe OK") + T % (5, "INFO", "start", "maps-install MES backup")
         + T % (6, "INFO", "maps.check", "checked 100/489 files (20%)")
         + T % (7, "WARN", "maps.slot", "owner a@b.com KMHLN4AJ0NU123456 at 25.20485, 55.27078")
@@ -39,7 +41,7 @@ with tempfile.TemporaryDirectory() as tmp:
         T % (8, "ERROR", "crash", "java.lang.Error: x") + "\tat com.gen5w.A\n" + T % (8, "INFO", "scan", "ignored"))
     info, lines = report.read(tmp)
     assert info == {"car_code": "CN7NPE", "firmware": "CN7NPE.KOR.0000.V039.001.260902", "kit": "0.4.4",
-                    "nemesis": "1.17.4", "maps": "KOR"}, info
+                    "nemesis": "1.17.4", "maps": "NA"}, info
     assert lines == ["--- Region Kit 0.4.4", "00:58:05 [INFO] [start] maps-install MES backup",
                      "00:58:07 [WARN] [maps.slot] owner [removed] [removed] at [removed], [removed]",
                      "00:58:08 [ERROR] [crash] java.lang.Error: x", "    at com.gen5w.A",
@@ -74,8 +76,9 @@ listed = add(issue(), known)
 assert listed["DL3PE"] == {"name": "Kia K5 2023 x(http//evil)", "region": "0.4.5", "maps": "0.4.5",
                            "firmware": "DL3.USA.1", "source": "#7"}, listed["DL3PE"]
 source = (ROOT / cars.JAVA).read_text(encoding="utf-8")
-assert '"CN7N", "CN7NPE", "DL3PE")' in cars.java(source, listed)
+assert '"CN7N", "CN7N23", "CN7NPE", "DL3PE")' in cars.java(source, listed)
 region_only = add(issue(Map_installation=cars.NOT_TRIED), known)
+assert '"OSNPE"' not in cars.java(source, known).split("SAME_MAPS")[0], "maps have not worked on a Kona yet"
 assert "DL3PE" not in cars.java(source, region_only) and "| DL3PE |" in cars.table(region_only)
 later = add(issue(Region_Kit_version="0.4.6"), region_only, 9)["DL3PE"]
 assert (later["region"], later["maps"], later["source"]) == ("0.4.5", "0.4.6", "#7, #9")

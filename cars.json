@@ -6,11 +6,25 @@
     "firmware": "CN7N.USA.0000.V015.012.260507",
     "source": "maintainer"
   },
+  "CN7N23": {
+    "name": "Hyundai Elantra N 2023",
+    "region": "0.4.5",
+    "maps": "0.4.6",
+    "firmware": "CN7N23.USA.0000.V016.010.260903",
+    "source": "maintainer"
+  },
   "CN7NPE": {
     "name": "Hyundai Elantra N facelift",
     "region": "0.3.1",
     "maps": "0.4.4",
     "firmware": "CN7NPE.KOR.0000.V039.001.260902",
+    "source": "maintainer"
+  },
+  "OSNPE": {
+    "name": "Hyundai Kona N",
+    "region": "0.4.6",
+    "maps": "",
+    "firmware": "OSNPE.USA.0000.V016.010.260903",
     "source": "maintainer"
   }
 }

@@ -224,8 +224,13 @@ public class MainActivity extends Activity {
         Set<String> keep = new LinkedHashSet<String>();
         for (String l : currentLangs.split(",")) if (l.trim().length() > 0) keep.add(l.trim());
         try {
-            carMatch = Car.match(carCodes,
-                    Manifest.read(new File(sets, "maps/" + pack + "/" + Manifest.NAME)).cars);
+            List<String> cars = Manifest.read(new File(sets, "maps/" + pack + "/" + Manifest.NAME)).cars;
+            carMatch = Car.matchMaps(carCodes, cars);
+            if (carMatch == Car.Match.NO) {
+                log.warn("screen", "map set " + pack + " is for " + cars + ", not for this car " + carCodes);
+                text(getString(R.string.wrong_car, String.valueOf(cars), String.valueOf(carCodes)));
+                return false;
+            }
             if (!target.equals(region)) LocalePackage.languageList(new ArrayList<String>(keep));
         } catch (IOException e) {
             log.warn("screen", "map set unreadable: " + e.getMessage());
@@ -233,7 +238,6 @@ public class MainActivity extends Activity {
         } catch (IllegalArgumentException e) {
             return false;
         }
-        if (carMatch == Car.Match.NO) return false;
         doLang = !target.equals(region);
         doMaps = true;
         backup = true;
@@ -360,7 +364,7 @@ public class MainActivity extends Activity {
                 }
                 try {
                     List<String> cars = Manifest.read(new File(sets, "maps/" + mapCode + "/" + Manifest.NAME)).cars;
-                    carMatch = Car.match(carCodes, cars);
+                    carMatch = Car.matchMaps(carCodes, cars);
                     if (carMatch == Car.Match.NO) {
                         alert(getString(R.string.wrong_car, String.valueOf(cars), String.valueOf(carCodes)));
                         return;

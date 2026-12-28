@@ -21,10 +21,11 @@ FIELDS = {
     "nemesis": r"\[probe\] nemesis ([\w.-]{1,20})",
     "region": r"\[probe\] ro\.product\.locale\.region=(\w{2,3})\b",
     "languages": r"\[probe\] persist\.sys\.language_list=([\w,]{1,100})",
-    "maps": r"\[probe\] map codes=\[([A-Z, ]{3,40})\]",
+    "maps": r"\[probe\] map codes=\[([A-Z, ]{2,40})\]",
     "slot": r"\[probe\] map slot=(\d)\b",
 }
 LINE = re.compile(r"\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d) \[(\w+)\] \[([\w.]+)\] (.*)")
+NOISE = re.compile(r"\bprobe\b|maps-status|no map job is running")  # written every time the kit is opened
 STEPS = re.compile(r"maps\.\w+|lang(\.\w+)?|locale|start|end|crash|job")
 PROGRESS = re.compile(r"(checked|copied) \d+.*\(\d+%\)$")
 PRIVATE = [(re.compile(r"\b(?=[A-Z0-9]*\d)[A-HJ-NPR-Z0-9]{17}\b"), "[removed]"),  # shaped like a VIN
@@ -58,7 +59,7 @@ def job_lines(texts):
             if m:
                 clock, level, step, message = m.groups()
                 crash = 12 if step == "crash" else 0
-                if STEPS.fullmatch(step) and not PROGRESS.search(message) and not re.search(r"\bprobe\b", message):
+                if STEPS.fullmatch(step) and not PROGRESS.search(message) and not NOISE.search(message):
                     lines.append((m.group(0)[:19], f"{clock} [{level}] [{step}] {clean(message)}"))
             elif crash and lines:  # the start of a stack trace
                 crash -= 1

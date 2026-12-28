@@ -106,6 +106,26 @@ def normalise(code):
     return code.upper().replace("_", "")
 
 
+# Cars that take the same maps, though not all are listed in every region. Keep in step with Car.SAME_MAPS,
+# which says why.
+SAME_MAPS = ("CN7N", "CN7N23", "CN7NPE",
+             "OSPE", "OSPE23", "OSNPE", "OSNPE23", "OSHPE", "OSHEV", "OSEV", "OSPEEV", "OSPEEV23")
+
+
+def listed_as(car, rows):
+    """The car code to look for in this region's list: the car's own, else the closest that shares its maps."""
+    listed = {row["car"] for row in rows}
+    same = [c for c in SAME_MAPS if c in listed]
+    if car in listed or car not in SAME_MAPS or not same:
+        return car
+    return min(same, key=lambda c: (-len(os.path.commonprefix([c, car])), len(c), c))
+
+
+def fits(car, cars):
+    """Whether the car app will accept maps for these cars."""
+    return car in cars or (car in SAME_MAPS and any(c in SAME_MAPS for c in cars))
+
+
 def gen5w_models(listing):
     """The Android Gen5W rows of "nudl list": model ID first, version last, car code before its first dot."""
     rows = []
@@ -267,7 +287,7 @@ def fetch_maps(nudl, brand, region, model, rows, work, run=None, choose_version=
 
 def download(nudl, brand, region, car, settings, work):
     rows = list_models(nudl, brand, region)
-    mine = [row for row in rows if car and row["car"] == car]
+    mine = [row for row in rows if car and row["car"] == listed_as(car, rows)]
     print(f"\nModels for {brand}, region {region}" + (f" matching your car {car}" if mine else "") + ":\n")
     print("\n".join(row["line"] for row in (mine or rows)))
     if car and not mine:
@@ -280,7 +300,7 @@ def download(nudl, brand, region, car, settings, work):
     cars = sorted({row["car"] for row in rows if row["model"] == model})
     if cars:
         settings.setdefault("models", {})[key] = model
-    if car and cars and car not in cars:
+    if car and cars and not fits(car, cars):
         log.warning("%s is for %s, not for your car %s; Region Kit will refuse these maps",
                     model, ", ".join(cars), car)
     return fetch_maps(nudl, brand, region, model, rows, work, choose_version=lambda versions: ask(
@@ -370,7 +390,7 @@ def run(args, ui):
     if car.get("region") and car["region"] != region:
         text += (f"\n\nNote: your car's last log showed region {car['region']}; these maps are for {region}. "
                  "If you have not changed the region yet, do that in Region Kit before installing them.")
-    if car.get("car") and cars and car["car"] not in cars:
+    if car.get("car") and cars and not fits(car["car"], cars):
         text += (f"\n\nWarning: these maps are for {', '.join(cars)} but your car is {car['car']}. "
                  "Region Kit will refuse to install them.")
     if not ui.confirm(text):

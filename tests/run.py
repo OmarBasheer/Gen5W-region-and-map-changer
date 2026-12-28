@@ -108,6 +108,18 @@ elif a[0] == "download":
     assert (stick2 / "maps/MES/manifest.tsv").is_file()
     one_step(["1", "1", "", "1", "", "", "y"])  # one-shot path: mode, drive, brand, model
 
+    # CN7N23 is looked up as CN7N only where it has no entry of its own.
+    assert make_map_usb.listed_as("CN7N23", [{"car": "CN7N"}, {"car": "CN7NPE"}]) == "CN7N"
+    assert make_map_usb.listed_as("CN7N23", [{"car": "CN7N"}, {"car": "CN7N23"}]) == "CN7N23"
+    assert make_map_usb.listed_as(None, []) is None
+    assert make_map_usb.fits("CN7N23", ["CN7N"]) and not make_map_usb.fits("CN7N23", ["NX4"])
+    assert not make_map_usb.fits("NX423", ["NX4"])
+    middle_east = [{"car": c} for c in ("CN7N", "CN7NPE", "NX4", "OSEV", "OSPEEV", "OSHPE", "OSNPE", "OSPE")]
+    for car, listed in (("OSNPE", "OSNPE"), ("OSNPE23", "OSNPE"), ("OSPE23", "OSPE"), ("OSPEEV23", "OSPEEV"),
+                        ("OSHEV", "OSHPE"), ("CN7N23", "CN7N"), ("NX423", "NX423")):
+        assert make_map_usb.listed_as(car, middle_east) == listed, car
+    assert make_map_usb.fits("OSNPE", ["CN7N"]) and not make_map_usb.fits("OSNPE", ["NX4"])
+
     # A car with encrypted updates gets the readable maps of a related model, only if the versions agree.
     rows = make_map_usb.list_models(fake, "hyundai", "ME")
     pe = tmp / "pe"
