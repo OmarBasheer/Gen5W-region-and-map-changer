@@ -359,7 +359,7 @@ public class CoreTest {
         Files2.writeText(new File(n23.navi, "navi/Data/Nation/NA/Map/VIT_NA.hafp"), "us maps");
         Files2.writeText(new File(n23.navi, "navi/BIN/active.bin"), "active");
         check(Arrays.toString(Car.mapCodes(n23)).equals("[NA]"), "US maps are recognised");
-        check(Car.support(n23, true) == Car.Support.UNTESTED, "map install is on, as untested");
+        check(Car.support(n23, true) == Car.Support.VERIFIED, "map install is on, CN7N23 is verified");
         check(cli(n23, us, "maps-install", "MES", "backup") == 0, "CN7N maps install on CN7N23");
         check(read(n23.slotFile).equals("1") && Arrays.toString(Car.mapCodes(n23)).equals("[MES]"), "new maps in use");
         check(read(new File(n23.navi, "navi/Data/Nation/NA/Map/VIT_NA.hafp")).equals("us maps"), "US maps untouched");
@@ -371,6 +371,28 @@ public class CoreTest {
         check(Car.matchMaps(u23, Arrays.asList("NX4")) == Car.Match.NO, "another car's maps are still refused");
         check(Car.matchMaps(Arrays.asList("NX423"), Arrays.asList("NX4")) == Car.Match.NO, "no guessing for other cars");
         check(Car.match(u23, Arrays.asList("CN7NPE")) == Car.Match.NO, "backups need the same car");
+
+        // Kona N with the US maps in slot 1 and slot 0 empty, as in the log of a real one.
+        File elantra = temp();
+        copyTree(template, elantra);
+        Unit kona = new Unit(temp());
+        kona.targetDir = "/system/onebin/osnpe_us";
+        kona.product = "OSNPE.USA.0000.V016.010.260903";
+        Files2.clear(kona.navi);
+        Files2.writeText(new File(kona.navi2, "navi/Data/Nation/NA/Map/VIT_NA.hafp"), "us maps");
+        Files2.writeText(new File(kona.navi2, "navi/BIN/active.bin"), "active");
+        Files2.writeText(kona.slotFile, "1");
+        check(Car.support(kona, true) == Car.Support.UNTESTED, "Kona: map install is on, as untested");
+        check(cli(kona, elantra, "maps-install", "MES", "backup") == 0, "CN7N maps install on a Kona N");
+        check(read(kona.slotFile).equals("0") && Arrays.toString(Car.mapCodes(kona)).equals("[MES]"), "Kona: new maps in use");
+        check(read(new File(kona.navi2, "navi/Data/Nation/NA/Map/VIT_NA.hafp")).equals("us maps"), "Kona: US maps untouched");
+        for (String[] pair : new String[][] {{"OS_PE23", "OS_PE"}, {"OSNPE23", "OSNPE"}, {"OSPEEV23", "OSPEEV"},
+                {"OSHEV", "OS_H_PE"}, {"OSEV", "CN7N"}}) {
+            check(Car.matchMaps(Arrays.asList(Car.normalise(pair[0])), Arrays.asList(pair[1])) == Car.Match.YES,
+                    pair[0] + " takes maps for " + pair[1]);
+        }
+        check(Car.matchMaps(Arrays.asList("OSNPE"), Arrays.asList("NX4")) == Car.Match.NO, "Kona: other maps refused");
+        check(Car.matchMaps(Arrays.asList("OS19"), Arrays.asList("OSPE")) == Car.Match.NO, "older Kona system refused");
 
         // A backup from another car is never restored.
         Unit other = new Unit(temp());

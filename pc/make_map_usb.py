@@ -106,21 +106,24 @@ def normalise(code):
     return code.upper().replace("_", "")
 
 
-# Cars that are not listed in every region, and whose map sets fit them. Keep in step with Car.matchMaps,
+# Cars that take the same maps, though not all are listed in every region. Keep in step with Car.SAME_MAPS,
 # which says why.
-SAME_MAPS = {"CN7N23": ("CN7N", "CN7NPE")}
+SAME_MAPS = ("CN7N", "CN7N23", "CN7NPE",
+             "OSPE", "OSPE23", "OSNPE", "OSNPE23", "OSHPE", "OSHEV", "OSEV", "OSPEEV", "OSPEEV23")
 
 
 def listed_as(car, rows):
-    """The car code to look for in this region's list: the car's own, else the one it shares maps with."""
-    if car in SAME_MAPS and not any(row["car"] == car for row in rows):
-        return SAME_MAPS[car][0]
-    return car
+    """The car code to look for in this region's list: the car's own, else the closest that shares its maps."""
+    listed = {row["car"] for row in rows}
+    same = [c for c in SAME_MAPS if c in listed]
+    if car in listed or car not in SAME_MAPS or not same:
+        return car
+    return min(same, key=lambda c: (-len(os.path.commonprefix([c, car])), len(c), c))
 
 
 def fits(car, cars):
     """Whether the car app will accept maps for these cars."""
-    return car in cars or any(c in cars for c in SAME_MAPS.get(car, ()))
+    return car in cars or (car in SAME_MAPS and any(c in SAME_MAPS for c in cars))
 
 
 def gen5w_models(listing):

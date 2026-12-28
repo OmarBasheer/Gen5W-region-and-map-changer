@@ -11,10 +11,11 @@ prepares the USB drive.
 ## Read this first
 | What | Status |
 |---|---|
-| Region change | Worked on two real units: CN7N (US firmware, version 0.1.3) and CN7N PE (Korean firmware, 0.3.1) |
+| Region change | Worked on real units: CN7N (US firmware, version 0.1.3), CN7N PE (Korean firmware, 0.3.1), and a Kona N, OSNPE (US firmware, 0.4.6) |
 | Map installation | Worked on the same two models with version 0.4.4 and on a CN7N23 (US firmware) with 0.4.6, as reported from the cars |
 | Going back with "Restore the previous maps" | Tested against a simulated unit only |
-| Cars other than CN7N, CN7N23 and CN7N PE | Never run |
+| Map installation on a Kona | Not tried on a real car yet |
+| Cars other than these | Never run |
 | Windows app | Used on a real PC to download the maps and write the USB drive |
 
 - Use at your own risk. A wrong region or map set can disable features or leave navigation unusable.
@@ -39,7 +40,7 @@ If the region changes but the maps do not install, restart and open Region Kit a
 No drive yet? Keep the first USB entry to download only, then pick it under "Maps" later.
 
 ## Region and languages only
-Unzip `releases/gen5w-usb-0.4.6.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
+Unzip `releases/gen5w-usb-0.4.8.zip` to the root of an empty USB drive, then follow step 3 and choose your options.
 
 ## Other systems, or your own map files
 - `python3 pc/make_map_usb.py --nudl <path to nudl>` does the same from a terminal.
@@ -59,6 +60,13 @@ recognise it and turned map installation off on units with their original US map
 
 The 2023 Elantra N (`CN7N23`) is not in the Middle East list. It takes the 2022 Elantra N (`CN7N`) maps: in the US the
 two cars get the same update files, and Canada lists them as one model. This worked in a real CN7N23 with 0.4.6.
+
+## Konas
+Konas with Gen5W (S5W_M) are the 2021-23 Kona (`OS_PE`, `OS_PE23`), Kona N (`OSNPE`, `OSNPE23`), Kona Hybrid (`OS_H_PE`,
+`OSHEV`) and Kona Electric (`OSEV`, `OSPEEV`, `OSPEEV23`; from 2019 or 2020, depending on the region). In each region
+Hyundai's file list has the same map archives (size and CRC32) for all of them and for the Elantra N, so from 0.4.8 a map
+set made for one is accepted on the others, and a 2023 Kona, which has no Middle East entry, takes the 2022 one's maps.
+Other Konas do not have this system: the petrol Kona up to 2020 (`OS`, `OS19`) and the 2024 and later ones (`SX2`).
 
 ## Map safety
 - The unit has two map slots, and `/oem_data/map_index.cfg` says which one is in use (0 = `/storage/navi`,
